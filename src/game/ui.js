@@ -1,4 +1,5 @@
 import { SECTIONS, ROUTES, route } from '../world/sections.js';
+import { PalsUI } from './palsui.js';
 import { SKINS, SHIRTS, PANTS, HAIRS } from '../climber/people.js';
 const el = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstElementChild; };
 const MEAL = ['Breakfast', 'Lunch', 'Dinner'];
@@ -11,7 +12,7 @@ export class UI {
       <div id="load"><div class="lw"><b>Breakfast, Lunch and Dinner</b><i><s></s></i><span></span></div></div>
       <div id="hud" hidden>
         <div id="topo"><svg viewBox="0 0 40 300" preserveAspectRatio="none"><path id="tline" d=""/><g id="tt"></g></svg><i id="tdot"></i></div>
-        <div id="where"><b></b><span></span><em></em></div>
+        <div id="where"><b></b><span></span><em></em><ul id="pals"></ul></div><div id="gtags"></div>
         <button id="bpause" aria-label="Pause">${ICON.pause}</button>
         <button id="bauto" data-a="auto">${ICON.play}<span>Auto play</span></button>
         <div id="arms"><div class="arm l"><i></i><em>L</em></div><div class="mid"><div id="calm"><i></i></div><small>nerve</small></div><div class="arm r"><i></i><em>R</em></div></div>
@@ -43,10 +44,10 @@ export class UI {
   hide() { this.$('#auto').hidden = !this.root.classList.contains('auto'); this.scr.hidden = true; this.scr.innerHTML = ''; }
   on(q, fn) { this.scr.querySelectorAll(q).forEach((b) => (b.onclick = (e) => fn(b, e))); }
 
-  title({ open, saved, travel, go, cont, watch, wall, about }) {
+  title({ open, saved, travel, go, cont, watch, wall, about, pals }) {
     this.topo(); this.show(`<header><h1><span>Breakfast,</span><span>Lunch and</span><span>Dinner</span></h1><p>${route.title}</p><div class="seg place" role="group" aria-label="Where to climb">${Object.values(ROUTES).map((r) => `<button type="button" data-r="${r.id}" aria-pressed="${r.id === route.id}">${r.name}</button>`).join('')}</div></header>
-      <nav>${saved ? `<button class="go" data-k="cont">Continue <i></i></button><button data-k="go">${open ? 'New climber' : 'Choose a climber'}</button>` : `<button class="go" data-k="go">${open ? 'Make your climber' : 'Choose a climber'}</button>`}<button class="watch" data-k="watch">${ICON.play}<span>Auto play<i>Watch the whole climb</i></span></button><button data-k="wall">Start higher up</button><button data-k="about">Settings and credits</button></nav><footer>${SAFE}</footer>`, 'title');
-    if (saved) this.scr.querySelector('.go i').textContent = `${saved.name}, ${SECTIONS[saved.sec].name}`; this.on('[data-r]', (b) => travel?.(b.dataset.r)); this.on('nav button', (b) => ({ go, cont, watch, wall, about })[b.dataset.k]());
+      <nav>${saved ? `<button class="go" data-k="cont">Continue <i></i></button><button data-k="go">${open ? 'New climber' : 'Choose a climber'}</button>` : `<button class="go" data-k="go">${open ? 'Make your climber' : 'Choose a climber'}</button>`}<button class="watch" data-k="watch">${ICON.play}<span>Auto play<i>Watch the whole climb</i></span></button><button data-k="wall">Start higher up</button><button class="fr" data-k="pals">Friends<i></i></button><button data-k="about">Settings and credits</button></nav><footer>${SAFE}</footer>`, 'title');
+    if (saved) this.scr.querySelector('.go i').textContent = `${saved.name}, ${SECTIONS[saved.sec].name}`; this.palsBtn(); this.on('[data-r]', (b) => travel?.(b.dataset.r)); this.on('nav button', (b) => ({ go, cont, watch, wall, about, pals })[b.dataset.k]());
   }
   select(crew, cur, pick, go, back) {
     this.show(`<button class="back">Back</button><div class="names" role="radiogroup" aria-label="Climber">${crew.map((c) => `<button role="radio" data-id="${c.id}"><b>${c.name}</b><span>${c.feet} in</span></button>`).join('')}</div><div class="who"><p></p><button class="go"></button></div>`, 'select');
@@ -68,7 +69,7 @@ export class UI {
   wall(cur, go, back) { this.show(`<button class="back">Back</button><h2>Where to start</h2><ol>${SECTIONS.map((s, i) => `<li${i % 3 === 2 ? ` data-meal="${MEAL[(i / 3) | 0]}"` : ''}><button data-i="${i}" ${i === cur ? 'class="cur"' : ''}><b>${s.name}</b><span>${s.pitch}</span><em>${s.grade}</em></button></li>`).join('')}</ol>`, 'wall'); this.on('[data-i]', (b) => go(+b.dataset.i)); this.on('.back', back); }
   settings(o, set, back, paused) {
     const opt = (k, L) => `<div class="seg" data-k="${k}">${L.map(([v, n]) => `<button type="button" data-v="${v}" aria-pressed="${String(o[k]) === String(v)}">${n}</button>`).join('')}</div>`;
-    this.show(`<button class="back">Back</button><h2>Settings</h2><div class="set"><div><b>Controls</b><span>Simple: tap one of two glowing holds, a big reach or a small step. Expert: you aim, time each grab, and choose when to flag or drop a knee.</span>${opt('simple', [[1, 'Simple'], [0, 'Expert']])}</div><div class="xp"><b>Climbing</b><span>Relaxed tires you more slowly and forgives a late grab.</span>${opt('easy', [[1, 'Relaxed'], [0, 'Real']])}</div><div class="xp"><b>Feet</b><span>By hand, you tap footholds yourself, or hold Shift and press Space.</span>${opt('guided', [[1, 'Automatic'], [0, 'By hand']])}</div><div><b>Picture</b><span class="pq"></span>${opt('quality', [['auto', 'Auto'], ['ultra', 'Ultra'], ['high', 'High'], ['performance', 'Performance']])}</div><div><b>Speed readout</b><span>Shows frames per second while you play.</span>${opt('fps', [[0, 'Off'], [1, 'On']])}</div><div><b>Sound</b>${opt('sound', [['on', 'On'], ['off', 'Off']])}</div></div>
+    this.show(`<button class="back">Back</button><h2>Settings</h2><div class="set"><div><b>Controls</b><span>Simple: tap one of two glowing holds, a big reach or a small step. Expert: you aim, time each grab, and choose when to flag or drop a knee.</span>${opt('simple', [[1, 'Simple'], [0, 'Expert']])}</div><div class="xp"><b>Climbing</b><span>Relaxed tires you more slowly and forgives a late grab.</span>${opt('easy', [[1, 'Relaxed'], [0, 'Real']])}</div><div class="xp"><b>Feet</b><span>By hand, you tap footholds yourself, or hold Shift and press Space.</span>${opt('guided', [[1, 'Automatic'], [0, 'By hand']])}</div><div><b>Picture</b><span class="pq"></span>${opt('quality', [['auto', 'Auto'], ['ultra', 'Ultra'], ['high', 'High'], ['performance', 'Performance']])}</div><div><b>Speed readout</b><span>Shows frames per second while you play.</span>${opt('fps', [[0, 'Off'], [1, 'On']])}</div><div><b>Sound</b>${opt('sound', [['on', 'On'], ['off', 'Off']])}</div><div class="sp"><b>Ghosts</b><span>Your best run and your friends' climb beside you. In simple play.</span>${opt('ghosts', [[1, 'On'], [0, 'Off']])}</div></div>
       <h2>Picture check</h2><p class="note"></p>
       <h2>Credits</h2><p>The wall, the valley and the skyline are shaped from the USGS 3DEP laser survey of Yosemite (2019, 1 m) and USGS terrain tiles, both public domain. Ground colour contains modified Copernicus Sentinel data 2025. Taipei's hills come from Terrain Tiles on AWS, a free set of public elevation surveys. Built with three.js (MIT) and set in Archivo (OFL). The climbers' bodies are sculpted from the MakeHuman base mesh (CC0); their faces are invented. Everything else, their clothes and hair, the rock, sky and sound, was made for this game.</p><p>The holds are invented so the climb plays well. The route's shape and history follow the Regular Northwest Face. Taipei 101 keeps the real building's heights and outline; its streets are laid out for this game, and nobody who built or runs the tower has any part in it.</p><p>${SAFE}</p>`, 'settings'); const pq = this.scr.querySelector('.pq'), say = (n, after) => (pq.textContent = o.quality === 'auto' ? `Auto picked ${n} for this device.` : after ? 'Light, reflections and shadows changed now. Rock and forest detail follow the next time you open the game.' : `Using ${n}.`); say(o.now || 'High'); this.scr.querySelector('p.note').textContent = o.note || 'not run yet'; this.scr.querySelector('.set').onclick = (e) => { const b = e.target.closest('[data-v]'); if (!b) return; const k = b.parentElement.dataset.k; o[k] = b.dataset.v; b.parentElement.querySelectorAll('[data-v]').forEach((x) => x.setAttribute('aria-pressed', x === b)); const n = set(k, b.dataset.v); if (k === 'quality') say(n || o.now, 1); }; this.on('.back', back); void paused;
   }
@@ -89,7 +90,7 @@ export class UI {
   }
   clock(t) { t = Math.floor(t); return `${(t / 60) | 0}:${String(t % 60).padStart(2, '0')}`; }
   /** at the ledge: how long that part took you */
-  time(t, was) { const e = el('<div class="pop time"><b></b><span></span></div>'); e.firstChild.textContent = this.clock(t); e.lastChild.textContent = !was ? 'to the ledge' : t < was ? `${Math.max(1, Math.round(was - t))} s faster than your best` : `Your best is ${this.clock(was)}`; this.$('#pops').append(e); setTimeout(() => e.remove(), 3000); }
+  time(t, was, o = {}) { const e = el('<div class="pop time"><b></b><span></span></div>'); e.firstChild.textContent = this.clock(t); e.lastChild.textContent = !was ? 'to the ledge' : t < was ? `${Math.max(1, Math.round(was - t))} s faster than your best` : `Your best is ${this.clock(was)}`; this.$('#pops').append(e); if (o.say) { const s = document.createElement('span'); s.textContent = o.say; if (o.lead) s.className = 'lead'; e.append(s); } setTimeout(() => e.remove(), 3000); }
   setHud(on) { this.hud.hidden = !on; this.root.classList.toggle('play', on); }
   hudUpdate(s) {
     if (this.simple) return this.simpleHud(s); this.gt = null;
@@ -107,3 +108,4 @@ export class UI {
   skip(t) { const s = this.$('#skip'); s.hidden = !t; if (t) s.innerHTML = this.touch() ? 'Tap to skip' : 'Press <kbd>Enter</kbd> to skip'; }
   tick(dt) { if (this.cT > 0 && (this.cT -= dt) <= 0) this.coach(null); if (this.nT > 0 && (this.nT -= dt) <= 0) { const n = this.$('#note'); n.classList.remove('in'); n.hidden = true; } }
 }
+Object.assign(UI.prototype, PalsUI);

@@ -23,6 +23,15 @@ In simple play two holds glow at a time, and you tap one. A blue ring is a small
 - A part always has the same holds, prices, loose rocks and wind, and every hand move goes through `Climb.go()`, so a run can be repeated and written down.
 - The clock at the ledge keeps your best time for each part, in the browser (`nf.best`).
 
+## Friends' ghosts
+
+In simple play your best run of each part climbs beside you as a faint body of light, and so do your friends'. There are no accounts: Friends on the title makes a link, and whoever opens it types a nickname and is in. The first line under the clock says who is how far ahead.
+
+- `src/game/ghost.js` writes a run down: which hold each hand and foot went to and when, and where the hips were five times a second. About two kilobytes a part. It follows whichever line was climbed, rests and falls included.
+- `src/climber/ghost.js` shows it with the lighter body model, without a face, colours or a shadow, and clear wherever it would cover you. Phones move them on every other frame.
+- `src/game/pals.js` decides who comes along: the next one to beat, the leader, then your own best. `src/net/friends.js` talks to the small server; the game plays on without it, and nothing is sent before a nickname is typed.
+- Your own runs stay in the browser (`nf.gh.*`). Settings turns ghosts off. Expert play and auto play have none.
+
 ## Two climbs
 
 The switch on the title picks Half Dome or Taipei 101 (`?climb=taipei` in a link). Each keeps its own save. The tower has nine stretches from the street to the tip of the spire, from morning to night, with fireworks at the top on any day of the year.
