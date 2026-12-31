@@ -1,3 +1,4 @@
+import './fake.js';
 import './net/backup.js'; // first: it also stands in for blocked storage
 import '@fontsource-variable/archivo/wdth.css';
 import './style.css';
