@@ -9,7 +9,7 @@ export const SECTIONS = [
     ledges: [{ v: 0, d: 4, ground: true }, { v: 10.9, d: 0.26, u0: -1.6, u1: 0.9 }, { v: 20.6, d: 1.5 }],
     zones: [{ to: 6.4, style: 'hands' }, { to: 10.4, style: 'fingers' }, { to: 16.4, style: 'hands' }, { to: 20.6, style: 'fist' }],
     trees: [[-2.6, 20.6, 0.7, 3.4]], piton: [-0.62, 8.6],
-    intro: 'The afternoon sun has just come round to the wall. A clean crack runs up into it.',
+    intro: 'The sun has just come round to the wall. A clean crack runs up out of the shade.',
     relic: ['1957', 'Royal Robbins, Jerry Gallwas and Mike Sherrick started up here on 24 June 1957. Five days later they stood on top. It was the first Grade VI climb in America.'],
   },
   {

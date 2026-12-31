@@ -1,13 +1,14 @@
 import { SECTIONS } from '../world/sections.js';
 import { SKINS, SHIRTS, PANTS, HAIRS } from '../climber/people.js';
 const el = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstElementChild; };
+const MEAL = ['Breakfast', 'Lunch', 'Dinner'];
 export const SAFE = 'This is a game, not training. Real free soloing kills people, so climb with a rope, a partner and proper instruction.';
 const ICON = { flag: '<svg viewBox="0 0 24 24"><path d="M12 4v7l-3 9M12 11l8 5"/><circle cx="12" cy="3" r="1.6"/></svg>', knee: '<svg viewBox="0 0 24 24"><path d="M9 4v7l7 3-4 6"/><circle cx="9" cy="3" r="1.6"/></svg>', rest: '<svg viewBox="0 0 24 24"><path d="M6 5c3 2 3 5 0 7s-3 5 0 7M12 5c3 2 3 5 0 7s-3 5 0 7M18 5c3 2 3 5 0 7s-3 5 0 7"/></svg>', pause: '<svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>' };
 
 export class UI {
   constructor(root, g) {
     this.g = g; this.root = root; root.innerHTML = `
-      <div id="load"><div class="lw"><b>Northwest Face</b><i><s></s></i><span></span></div></div>
+      <div id="load"><div class="lw"><b>Breakfast, Lunch and Dinner</b><i><s></s></i><span></span></div></div>
       <div id="hud" hidden>
         <div id="topo"><svg viewBox="0 0 40 300" preserveAspectRatio="none"><path id="tline" d=""/><g id="tt"></g></svg><i id="tdot"></i></div>
         <div id="where"><b></b><span></span></div>
@@ -31,7 +32,7 @@ export class UI {
   on(q, fn) { this.scr.querySelectorAll(q).forEach((b) => (b.onclick = (e) => fn(b, e))); }
 
   title({ open, saved, go, cont, wall, about }) {
-    this.show(`<header><h1><span>North</span><span>west</span><span>Face</span></h1><p>Half Dome, Yosemite. Two thousand feet of granite and no rope.</p></header>
+    this.show(`<header><h1><span>Breakfast,</span><span>Lunch and</span><span>Dinner</span></h1><p>A day on the Northwest Face of Half Dome, Yosemite. Two thousand feet of granite and no rope.</p></header>
       <nav>${saved ? `<button class="go" data-k="cont">Continue <i></i></button><button data-k="go">${open ? 'New climber' : 'Choose a climber'}</button>` : `<button class="go" data-k="go">${open ? 'Make your climber' : 'Choose a climber'}</button>`}<button data-k="wall">Pick a pitch</button><button data-k="about">Settings and credits</button></nav><footer>${SAFE}</footer>`, 'title');
     if (saved) this.scr.querySelector('.go i').textContent = `${saved.name}, ${SECTIONS[saved.sec].name}`; this.on('nav button', (b) => ({ go, cont, wall, about })[b.dataset.k]());
   }
@@ -52,7 +53,7 @@ export class UI {
     s.querySelector('form').onclick = (e) => { const b = e.target.closest('[data-v]'); if (!b) return; e.preventDefault(); const k = b.parentElement.dataset.k; p[k] = b.dataset.v; if (k === 'body') H(); b.parentElement.querySelectorAll('[data-v]').forEach((x) => x.setAttribute('aria-pressed', x === b)); change(k); };
     s.querySelector('form').onsubmit = (e) => { e.preventDefault(); p.name = p.name?.trim(); if (!p.name) { s.querySelector('.err').textContent = 'Add a name to climb under.'; nm.focus(); return; } document.activeElement?.blur?.(); go(); }; this.on('.back', back);
   }
-  wall(cur, go, back) { this.show(`<button class="back">Back</button><h2>Pick a pitch</h2><ol>${SECTIONS.map((s, i) => `<li><button data-i="${i}" ${i === cur ? 'class="cur"' : ''}><b>${s.name}</b><span>${s.pitch}</span><em>${s.grade}</em></button></li>`).join('')}</ol>`, 'wall'); this.on('[data-i]', (b) => go(+b.dataset.i)); this.on('.back', back); }
+  wall(cur, go, back) { this.show(`<button class="back">Back</button><h2>Pick a pitch</h2><ol>${SECTIONS.map((s, i) => `<li${i % 3 === 2 ? ` data-meal="${MEAL[(i / 3) | 0]}"` : ''}><button data-i="${i}" ${i === cur ? 'class="cur"' : ''}><b>${s.name}</b><span>${s.pitch}</span><em>${s.grade}</em></button></li>`).join('')}</ol>`, 'wall'); this.on('[data-i]', (b) => go(+b.dataset.i)); this.on('.back', back); }
   settings(o, set, back, paused) {
     const opt = (k, L) => `<div class="seg" data-k="${k}">${L.map(([v, n]) => `<button type="button" data-v="${v}" aria-pressed="${String(o[k]) === String(v)}">${n}</button>`).join('')}</div>`;
     this.show(`<button class="back">Back</button><h2>Settings</h2><div class="set"><div><b>Picture</b><span>Changing this reloads the game.</span>${opt('quality', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']])}</div><div><b>Climbing</b><span>Relaxed tires you more slowly and forgives a late grab.</span>${opt('easy', [[1, 'Relaxed'], [0, 'Real']])}</div><div><b>Feet</b><span>By hand, you tap footholds yourself, or hold Shift and press Space.</span>${opt('guided', [[1, 'Automatic'], [0, 'By hand']])}</div><div><b>Sound</b>${opt('sound', [['on', 'On'], ['off', 'Off']])}</div></div>
@@ -74,7 +75,7 @@ export class UI {
   pop(p, text, kind = '') { const e = el(`<div class="pop ${kind}"><b></b></div>`); e.firstChild.textContent = text; e.style.left = `${p.x}px`; e.style.top = `${p.y}px`; this.$('#pops').append(e); setTimeout(() => e.remove(), 1300); }
   coach(pair, hold = 5) { if (!pair) { this.co.hidden = true; this.ck = null; return; } const h = pair[this.touch() ? 0 : 1]; if (this.ck !== h) { this.ck = h; this.co.innerHTML = h; this.co.hidden = false; this.co.classList.remove('in'); void this.co.offsetWidth; this.co.classList.add('in'); this.$('#live').textContent = this.co.textContent; } this.cT = hold; }
   note(t, p, kind = '', sec = 6) { const n = this.$('#note'); n.hidden = false; n.className = `in ${kind}`; n.firstElementChild.textContent = t; n.lastElementChild.textContent = p; this.nT = sec; this.$('#live').textContent = `${t}. ${p}`; }
-  card(s, name) { const c = this.$('#card'); if (!s) { c.hidden = true; return; } c.hidden = false; c.className = 'in'; c.innerHTML = `<span>${s.pitch}</span><h2>${s.name}</h2><em>${s.grade}</em><p>${s.intro}</p>`; void name; }
+  card(s, name) { const c = this.$('#card'); if (!s) { c.hidden = true; return; } c.hidden = false; c.className = 'in'; c.innerHTML = `<span>${MEAL[(SECTIONS.indexOf(s) / 3) | 0]}, ${s.pitch.toLowerCase()}</span><h2>${s.name}</h2><em>${s.grade}</em><p>${s.intro}</p>`; void name; }
   skip(t) { const s = this.$('#skip'); s.hidden = !t; if (t) s.innerHTML = this.touch() ? 'Tap to skip' : 'Press <kbd>Enter</kbd> to skip'; }
   tick(dt) { if (this.cT > 0 && (this.cT -= dt) <= 0) this.coach(null); if (this.nT > 0 && (this.nT -= dt) <= 0) { const n = this.$('#note'); n.classList.remove('in'); n.hidden = true; } }
 }

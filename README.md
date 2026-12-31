@@ -1,4 +1,4 @@
-# Northwest Face
+# Breakfast, Lunch and Dinner
 
 A free solo climbing game on the real Northwest Face of Half Dome, Yosemite. Pick Judy, Sophia, Oliver or David, sweep in from the whole dome to one climber on the rock, and climb nine stretches of the route to the summit: hand jams, finger locks, laybacks, bridging, flagging, drop knees, chimneys, a fist crack, Thank God Ledge and the last friction slab.
 
