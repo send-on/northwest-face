@@ -101,7 +101,7 @@ export class Climb {
   count(n) { this.stats.tech[n] = (this.stats.tech[n] || 0) + 1; }
   /** send a limb to a hold. held: the player is still pressing, so they can choose the moment to set it */
   go(k, h, held = false) {
-    const L = this.L[k]; if (this.state !== 'climb' || L.mv || h.gone) return false; if (L.hand && this.L[k === 'LH' ? 'RH' : 'LH'].mv) return false; const e = this.look(k, h); if (!e.ok && !e.lunge) return false; if (this.resting) this.rest(false); if (this.flag === k) this.flag = null;
+    const L = this.L[k]; if (this.state !== 'climb' || L.mv || h.gone) return false; if (L.hand && this.L[k === 'LH' ? 'RH' : 'LH'].mv) return false; const e = this.look(k, h); if (!e.ok && !e.lunge) return false; if (this.resting && (L.hand || !this.simple)) this.rest(false); if (this.flag === k) this.flag = null;
     const from = L.hold, D = dist(L, h), dur = (L.hand ? 0.24 : 0.20) + D * (L.hand ? 0.22 : 0.20) + (e.lunge ? 0.05 : 0); L.mv = { u0: L.u, v0: L.v, h, t: 0, dur, held, e, off: true, touch: 0 }; L.hold = null; L.slip = 0;
     if (L.hand) { this.lastHand = k; if (from) { this.recent.push(from); if (this.recent.length > 7) this.recent.shift(); } const O = this.L[k === 'LH' ? 'RH' : 'LH']; O.pump = Math.min(100, O.pump + (0.35 + e.lock * 1.5 + (e.lunge ? 3.2 : 0) + e.barn * 9) * this.effort()); this.stats.moves++; if (e.swing) { this.swing = Math.min(1.2, this.swing + e.barn * 5); this.calm = clamp(this.calm - e.barn * 0.9); this.emit('swing', { by: e.barn, off: e.off }); } }
     this.emit('go', { k, h, lunge: e.lunge, dur }); return true;

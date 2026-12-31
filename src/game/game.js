@@ -103,7 +103,7 @@ export class Game {
   tell(k) { if (this.tk === k && this.ui.ck) { this.ui.cT = 0.5; return; } this.tk = k; this.ui.coach(TEACH[k], 0.5); }
   /** the first climb teaches by doing, one thing at a time, and waits for you; after that it speaks up only when you need it */
   teach(dt) {
-    const c = this.c, ui = this.ui, t = this.held, mv = this.moving, S = c.strength, rest = !!c.resting; let point = false; if (this.les < 2) c.L.LH.pump = c.L.RH.pump = 0; c.tire = this.les === 3 ? 1.7 : 1; /* the first rest comes early, while you are still learning */ this.idle = mv || rest || !t ? 0 : (this.idle || 0) + dt; this.lost = !t && !mv && !rest ? (this.lost || 0) + dt : 0; this.pingT = Math.max(0, (this.pingT || 0) - dt); const to = (n) => { this.les = n; this.lesT = 0; if (n === 9) { this.seen.les = 9; store.set('nf.seen', this.seen); } }; this.lesT = (this.lesT || 0) + dt; let f = null; const at = () => { const q = t && this.screen(this.hp(t.h)); return q && q.on ? q : null; };
+    const c = this.c, ui = this.ui, t = this.held, mv = this.moving, S = c.strength, rest = !!c.resting; let point = false; if (this.les < 2) c.L.LH.pump = c.L.RH.pump = 0; c.tire = this.les === 3 ? 2.6 : 1; /* the first rest comes early, while you are still learning */ this.idle = mv || rest || !t ? 0 : (this.idle || 0) + dt; this.lost = !t && !mv && !rest ? (this.lost || 0) + dt : 0; this.pingT = Math.max(0, (this.pingT || 0) - dt); const to = (n) => { this.les = n; this.lesT = 0; if (n === 9) { this.seen.les = 9; store.set('nf.seen', this.seen); } }; this.lesT = (this.lesT || 0) + dt; let f = null; const at = () => { const q = t && this.screen(this.hp(t.h)); return q && q.on ? q : null; };
     if (this.lost > 0.9) this.tell('feet');
     else if (S < 0.03 && !rest) { this.tell('empty'); f = { el: ui.$('#brest') }; }
     else if (this.les === 0) { this.tell('tap'); if (!mv) f = at(); if (this.tm >= 1) to(1); }
@@ -113,7 +113,7 @@ export class Game {
     else if (this.les === 4) { this.tell('go'); if (this.lesT > 60 || this.tm > (this.goN ||= this.tm) + 1) { to(9); this.goN = 0; } else if (this.idle > 1.5) f = at(); }
     else if (S < 0.42) { if (this.les === 3 || S < 0.22) this.tell('rest'); if (this.les === 3 || S < 0.22) f = { el: ui.$('#brest') }; }
     else if (this.idle > 6) { this.tell('tap'); f = at(); }
-    ui.finger(f && !(f.el && f.el.hidden) ? f : null); if (rest) this.markN = 99; if (!mv && !rest && S > 0.45 && this.markN >= 8) { const m = c.mark(); if (m) { this.mark = m; this.markN = 0; } } return point;
+    ui.finger(f && !(f.el && f.el.hidden) ? f : null); if (rest) this.markN = 99; if (!mv && !rest && S > 0.15 && this.markN >= 8) { const m = c.mark(); if (m) { this.mark = m; this.markN = 0; } } return point;
   }
   send(t) { const c = this.c; if (c.go(t.k, t.h, true)) { this.aimHold = null; this.sent = t; return true; } return false; }
   screen(p, o = {}) { const v = this.sv.copy(p).project(this.e.cam); o.x = (v.x * 0.5 + 0.5) * innerWidth; o.y = (-v.y * 0.5 + 0.5) * innerHeight; o.on = v.z < 1; return o; }
