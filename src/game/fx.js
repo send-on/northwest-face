@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { U, COMMON, patch } from '../gfx/common.js';
-import { conifer, treeMaterial } from '../world/trees.js';
+import { ledgePine, treeMaterial } from '../world/trees.js';
 const quadGeo = (n) => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.instanceCount = n; return g; };
 const dyn = (n, k) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * k), k); a.setUsage(THREE.DynamicDrawUsage); return a; };
 const LIT = 'vec3 lit(vec3 p){ float mu=dot(normalize(p-uCam),uSunDir); return uSunCol*landShade(p+vec3(0.,0.,6.))*(.34+1.1*hg(mu,.55))+uAmb*.55+uHorizon*.12; }';
@@ -65,7 +65,7 @@ export class Swifts {
 }
 
 /** little pines that root on ledges */
-export function ledgePines(list) { if (!list.length) return new THREE.Group(); const m = new THREE.InstancedMesh(conifer(11, 7, 5, 0.35), treeMaterial(), list.length), o = new THREE.Object3D(); list.forEach(([x, y, z, h, r], i) => { o.position.set(x, y - 0.05, z); o.rotation.set(0.12, r * 6, 0.1); o.scale.set(h * 1.5, h, h * 1.5); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, new THREE.Color(1.1, 1.05, 0.85)); }); m.frustumCulled = false; m.castShadow = true; return m; }
+export function ledgePines(list) { if (!list.length) return new THREE.Group(); const m = new THREE.InstancedMesh(ledgePine(7), treeMaterial(), list.length), o = new THREE.Object3D(); list.forEach(([x, y, z, h, r], i) => { o.position.set(x, y - 0.05, z); o.rotation.set(0.12, r * 6, 0.1); o.scale.set(h * 0.8, h * 0.8, h * 0.8); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, new THREE.Color(1, 1, 1)); }); m.frustumCulled = false; m.castShadow = true; return m; }
 
 const BOX = (B) => `vec3 B=vec3(${B}); p=mod(p-uCam+B*.5,B)-B*.5;`, LITV = LIT, fxMat = (vs, fs, o = {}, u = {}) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...U, uDrift: { value: new THREE.Vector3() }, uAmt: { value: 1 }, ...u }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: `${COMMON}\nin vec4 iS; uniform vec3 uDrift; uniform float uAmt; out vec2 q; out vec3 w; out float a; out float r;\n${vs}`, fragmentShader: `${COMMON}\n${LITV}\nin vec2 q; in vec3 w; in float a; in float r; uniform float uAmt; out vec4 o;\n${fs}`, ...o });
 const swarm = (n, m, ord) => { const g = quadGeo(n), s = new Float32Array(n * 4); for (let i = 0; i < n * 4; i++) s[i] = Math.random(); g.setAttribute('iS', new THREE.InstancedBufferAttribute(s, 4)); const q = new THREE.Mesh(g, m); q.frustumCulled = false; q.renderOrder = ord; return q; };

@@ -66,7 +66,7 @@ export class WallShape {
   }
   /** the finished wall, blended into the surveyed face at the borders of the stretch */
   z(u, v) {
-    const W = ss(10.6, 7.2, Math.abs(u)) * ss(-3.4, -1.6, v) * (1 - ss(this.H + 2.2, this.H + 4.4, v)); let z = this.shape(u, v); if (W < 1) { const f = this.face.z(this.sec.x + u, this.sec.y + v) - 0.12; z = f + (z - f) * W; } return z;
+    const W = ss(10.9, this.sec.traverse ? 7.2 : 3.6, Math.abs(u)) * ss(-15.4, -0.5, v) * (1 - ss(this.H + 2.2, this.H + 4.4, v)); let z = this.shape(u, v); if (W < 1) { const f = this.face.z(this.sec.x + u, this.sec.y + v) - 0.12; z = f + (z - f) * W; } return z;
   }
   normal(u, v, e = 0.05) { const gx = (this.z(u + e, v) - this.z(u - e, v)) / (2 * e), gy = (this.z(u, v + e) - this.z(u, v - e)) / (2 * e), L = 1 / Math.hypot(gx, gy, 1); return [-gx * L, -gy * L, L]; }
   add(h) {

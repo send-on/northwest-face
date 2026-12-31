@@ -59,12 +59,12 @@ const ROCK_ALBEDO = /* glsl */`
   // from far away the wall still needs relief: flakes, corners and buttresses too fine for the survey
   float far=smoothstep(30.,120.,dist),rel=.5; if(far>.01){ vec4 F=nt(uRockD,vW.xy/vec2(71.,117.)),F2=nt(uRockD,vW.xy/vec2(23.,47.)+.4); float f2=1.-smoothstep(300.,1500.,dist)*.6; dn+=vec3((F.xy-.5)*2.6+(F2.xy-.5)*1.7*f2,0.)*far; rel=F.w*.6+F2.w*.4; D.w=mix(D.w,rel,far); }
   rkN=normalize(gn+dn*(1.-.25*far));
-  vec3 c=B.rgb*B.rgb; vec3 sp=abs(gn.y)>.62?vec3(vW.x+vW.z*.31,470.+vW.z*1.9+vW.x*.2,vW.y):vW; vec4 s=stains(sp); float cav=D.w; float med=mix(texture(uRockC,sp.xy/2.9).r*.5+texture(uRockC,sp.xy/.93+sp.z).r*.5,nt(uRockC,sp.xy/19.).r,far*.8);
+  vec3 c=B.rgb*B.rgb; vec3 sp=abs(gn.y)>.88?vec3(vW.x+vW.z*.31,470.+vW.z*1.9+vW.x*.2,vW.y):vW; vec4 s=stains(sp); float cav=D.w; float med=mix(texture(uRockC,sp.xy/2.9).r*.5+texture(uRockC,sp.xy/.93+sp.z).r*.5,nt(uRockC,sp.xy/19.).r,far*.8);
   c*=mix(vec3(.52,.515,.51),vec3(.80,.78,.745),smoothstep(.15,.85,med*.6+nt(uRockC,sp.xy/87.).r*.4));
   c=mix(c,c*vec3(1.02,.80,.56)+vec3(.025,.012,0.),s.g*(.30+.5*med)*(1.-.6*smoothstep(.45,.8,abs(gn.y)))); // iron
   c=mix(c,c*1.18+vec3(.055,.055,.052),s.b*.85);                       // clean scar
   float li=s.a*smoothstep(.38,.74,med*.75+.35*cav-.05+(texture(uRockC,sp.xy/.61).r-.5)*.35*(1.-far)); c=mix(c,vec3(.105,.106,.100)*(1.+B.a*.6),li*.55);
-  float flat1=smoothstep(.45,.8,abs(gn.y)); float st=saturate(s.r*(.55+.75*med))*(1.-flat1*.85); c=mix(c,c*vec3(.15,.145,.15)+.008,st*.86);
+  float flat1=smoothstep(.45,.8,abs(gn.y)); float st=saturate(s.r*(.55+.75*med))*(1.-flat1); c=mix(c,c*vec3(.15,.145,.15)+.008,st*.86);
   float hair=smoothstep(.30,.12,D.w); c*=1.-.35*hair; c*=mix(.80+.34*cav,.45+1.05*cav,far*.8);
   float ck=vRk.z; c=mix(c,c*vec3(.50,.46,.42),ck*.55);                  // old dirt inside cracks
   float ch=vRk.y*smoothstep(.15,.75,B.a*.55+med*.5+vRk.y*.35); c=mix(c,vec3(.86,.87,.88),saturate(ch)*.80);
