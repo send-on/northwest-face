@@ -36,7 +36,7 @@ uniform sampler2D uRockA,uRockB,uRockC,uRockD;
 vec4 nt(sampler2D t,vec2 u){ float k=texture(uRockC,u*.137+.31).r*7.; float i=floor(k),f=smoothstep(.25,.75,fract(k)); vec2 a=sin(vec2(3.,7.)*i)*.5,b=sin(vec2(3.,7.)*(i+1.))*.5; vec2 dx=dFdx(u),dy=dFdy(u); return mix(textureGrad(t,u+a,dx,dy),textureGrad(t,u+b,dx,dy),f); }
 float band(float x,float c,float w){ return exp(-pow((x-c)/w,2.)); }
 vec4 stains(vec3 p){ // r water streak, g iron tan, b fresh rock, a lichen
-  float wx=(texture(uRockC,p.xy/210.).r-.5)*9.; float n1=texture(uRockC,vec2((p.x+wx*.4)/118.,p.y/760.)).b, n2=texture(uRockC,vec2((p.x+wx*.3)/37.+.2,p.y/310.)).b, n3=texture(uRockC,vec2(p.x/11.3+.6,p.y/97.)).b, m1=texture(uRockC,p.xy/vec2(263.,341.)+.13).r, m2=nt(uRockC,p.xy/53.).r;
+  float wx=(texture(uRockC,p.xy/210.).r-.5)*9.; float fy=(texture(uRockC,vec2(p.x/9.7,.37)).r-.5)*46.+(texture(uRockC,p.xy/vec2(23.,61.)).r-.5)*14.; /* each trickle dries up at its own height */ float n1=texture(uRockC,vec2((p.x+wx*.4)/118.,(p.y+fy)/760.)).b, n2=texture(uRockC,vec2((p.x+wx*.3)/37.+.2,(p.y+fy)/310.)).b, n3=texture(uRockC,vec2(p.x/11.3+.6,(p.y+fy*.7)/97.)).b, m1=texture(uRockC,p.xy/vec2(263.,341.)+.13).r, m2=nt(uRockC,p.xy/53.).r;
   float rim=590.-abs(p.x-30.)*.22-max(p.x-200.,0.)*.12; float dn=saturate((rim-p.y)/480.);
   float dark=band(p.x,152.,38.)*1.2+band(p.x,58.,18.)*.7+band(p.x,206.,24.)*.75+band(p.x,372.,50.)*.9+band(p.x,470.,46.)*.8+band(p.x,-22.,14.)*.6+.20; float s=n1*.42+n2*.36+n3*.22; float w=smoothstep(.50,.80,s+dark*.30-dn*.20-.05)*(1.-.35*dn);
   float tan=smoothstep(.40,.80,m1*.62+n2*.28+m2*.16+band(p.x,265.,70.)*.20+band(p.x,20.,60.)*.12-.06);
@@ -47,37 +47,44 @@ vec4 stains(vec3 p){ // r water streak, g iron tan, b fresh rock, a lichen
 const ROCK_FRAG = /* glsl */`
 ${STAIN}
 uniform vec3 uNear; varying vec4 vRk; // vRk: baked shade, chalk, crack depth, spare
-vec3 rkN; float rkR,rkAO;
-void rkPlane(vec2 u,float w,float kA,float kD,inout vec4 A,inout vec4 B,inout vec4 D){ if(w<.02) return; if(kA>.01){ vec2 r=mat2(.8,-.6,.6,.8)*u; A+=w*texture(uRockA,u/.55); B+=w*mix(texture(uRockB,u/.55),texture(uRockB,r/.83),.35);} else { A+=w*vec4(.5,.5,.3,.62); B+=w*vec4(.70,.69,.67,.6);} D+=w*mix(texture(uRockD,u/4.7),texture(uRockD,(mat2(.6,.8,-.8,.6)*u)/13.3+.3),kD); }
+vec3 rkN; float rkR,rkAO,rkPool; uniform float uRelief,uPool; float rkH(vec2 p,float l){ return saturate((textureLod(uRockD,p/4.7,l).z-.16)*2.6); }
+vec4 wild(sampler2D t,vec2 u,float k){ return k>.01?mix(texture(t,u),nt(t,u),k):texture(t,u); }
+void rkPlane(vec2 u,float w,float kA,float kD,float kN,inout vec4 A,inout vec4 B,inout vec4 D){ if(w<.02) return; if(kA>.01){ vec2 r=mat2(.8,-.6,.6,.8)*u; A+=w*texture(uRockA,u/.55); B+=w*mix(texture(uRockB,u/.55),texture(uRockB,r/.83),.35);} else { A+=w*vec4(.5,.5,.3,.62); B+=w*vec4(.70,.69,.67,.6);} D+=w*mix(wild(uRockD,u/4.7,kN),texture(uRockD,(mat2(.6,.8,-.8,.6)*u)/13.3+.3),kD); }
 `;
 const ROCK_ALBEDO = /* glsl */`
-{ vec3 gn=normalize(vNW); vec3 w=pow(abs(gn),vec3(5.)); w/=w.x+w.y+w.z; float dist=length(vW-uCam); float kA=1.-smoothstep(16.,38.,dist); float kD=smoothstep(14.,60.,dist),fD=1.-smoothstep(70.,300.,dist);
+{ vec3 gn=normalize(vNW); vec3 w=pow(abs(gn),vec3(5.)); w/=w.x+w.y+w.z; float dist=length(vW-uCam); float kA=1.-smoothstep(8.,24.,dist),kN=uRelief>.5?smoothstep(4.,9.,dist):0.; float kD=smoothstep(14.,60.,dist),fD=1.-smoothstep(70.,300.,dist);
   vec4 A=vec4(0.),B=vec4(0.),D=vec4(0.); vec4 A1=vec4(0.),D1=vec4(0.),t=vec4(0.);
-  rkPlane(vW.xy,w.z,kA,kD,A,B,D); vec2 az=(A.xy-.5*w.z)*2.,dz=(D.xy-.5*w.z)*2.; vec3 dn=vec3(az*.85*kA+dz*fD,0.);
-  if(w.x>.02){ vec4 a=vec4(0.),b=vec4(0.),d=vec4(0.); rkPlane(vW.zy,w.x,kA,kD,a,b,d); vec2 q=(a.xy-.5*w.x)*2.*.85*kA+(d.xy-.5*w.x)*2.; dn+=vec3(0.,q.y,q.x); A+=a; B+=b; D+=d; }
-  if(w.y>.02){ vec4 a=vec4(0.),b=vec4(0.),d=vec4(0.); rkPlane(vW.xz,w.y,kA,kD,a,b,d); vec2 q=(a.xy-.5*w.y)*2.*.85*kA+(d.xy-.5*w.y)*2.; dn+=vec3(q.x,0.,q.y); A+=a; B+=b; D+=d; }
+  // relief you can look along: the eye's ray is walked down into the height of the rock, then the sun's ray back out of it
+  vec2 pz=vW.xy; float rf=uRelief*(1.-smoothstep(7.,13.,dist))*smoothstep(.45,.75,w.z); if(rf>.5){ const float DEP=.050; vec3 E=(uCam-vW)/dist; float sg=gn.z<0.?-1.:1.; vec2 e=E.xy/max(E.z*sg,.32)*DEP; float l=max(0.,log2(length(dFdx(vW.xy))/4.7*float(textureSize(uRockD,0).x)+1e-6)); float n=floor(min(uRelief,rf+2.)),d=0.,h=1.-rkH(pz,l),ph=h,pd=0.; for(float i=0.;i<n;i++){ if(d>=h) break; pd=d; ph=h; d+=1./n; h=1.-rkH(vW.xy-e*d,l); } float k=saturate((ph-pd)/max((ph-pd)-(h-d),1e-4)); d=mix(pd,d,k); float fk=saturate(rf/uRelief); pz=vW.xy-e*d*fk;
+    float sz=uSunDir.z*sg; if(gSun>.02&&sz>.02){ vec2 s=uSunDir.xy/max(sz,.16)*DEP; float h0=1.-d,sh=0.; for(float i=1.;i<=4.;i++){ float f=i*.25*(1.-h0); sh=max(sh,rkH(pz+s*f,l)-h0-f); } gSun*=1.-saturate(sh*7.)*.72*fk; } }
+  rkPlane(pz,w.z,kA,kD,kN,A,B,D); vec2 az=(A.xy-.5*w.z)*2.,dz=(D.xy-.5*w.z)*2.; vec3 dn=vec3(az*.85*kA+dz*fD,0.);
+  if(w.x>.02){ vec4 a=vec4(0.),b=vec4(0.),d=vec4(0.); rkPlane(vW.zy,w.x,kA,kD,0.,a,b,d); vec2 q=(a.xy-.5*w.x)*2.*.85*kA+(d.xy-.5*w.x)*2.; dn+=vec3(0.,q.y,q.x); A+=a; B+=b; D+=d; }
+  if(w.y>.02){ vec4 a=vec4(0.),b=vec4(0.),d=vec4(0.); rkPlane(vW.xz,w.y,kA,kD,0.,a,b,d); vec2 q=(a.xy-.5*w.y)*2.*.85*kA+(d.xy-.5*w.y)*2.; dn+=vec3(q.x,0.,q.y); A+=a; B+=b; D+=d; }
   // from far away the wall still needs relief: flakes, corners and buttresses too fine for the survey
-  float far=smoothstep(30.,120.,dist),rel=.5; if(far>.01){ vec4 F=nt(uRockD,vW.xy/vec2(71.,117.)),F2=nt(uRockD,vW.xy/vec2(23.,47.)+.4); float f2=1.-smoothstep(300.,1500.,dist)*.6; dn+=vec3((F.xy-.5)*2.6+(F2.xy-.5)*1.7*f2,0.)*far; rel=F.w*.6+F2.w*.4; D.w=mix(D.w,rel,far); }
+  float far=smoothstep(14.,64.,dist),rel=.5; if(far>.01){ vec4 F=nt(uRockD,vW.xy/vec2(71.,117.)),F2=nt(uRockD,vW.xy/vec2(23.,47.)+.4); float f2=1.-smoothstep(300.,1500.,dist)*.6; dn+=vec3((F.xy-.5)*2.6+(F2.xy-.5)*1.7*f2*(.45+.55*smoothstep(50.,220.,dist)),0.)*far; rel=mix(.5,F.w*.6+F2.w*.4,.55+.45*smoothstep(60.,300.,dist)); D.w=mix(D.w,rel,far); }
+  D.w=mix(D.w,.56,.75*smoothstep(8.,26.,dist)*(1.-smoothstep(60.,420.,dist))); // hollows an inch deep are lost across a street
   rkN=normalize(gn+dn*(1.-.25*far));
   vec3 c=B.rgb*B.rgb; vec3 sp=abs(gn.y)>.88?vec3(vW.x+vW.z*.31,470.+vW.z*1.9+vW.x*.2,vW.y):vW; vec4 s=stains(sp); float cav=D.w; float med=mix(texture(uRockC,sp.xy/2.9).r*.5+texture(uRockC,sp.xy/.93+sp.z).r*.5,nt(uRockC,sp.xy/19.).r,far*.8);
   c*=mix(vec3(.52,.515,.51),vec3(.80,.78,.745),smoothstep(.15,.85,med*.6+nt(uRockC,sp.xy/87.).r*.4));
   c=mix(c,c*vec3(1.02,.80,.56)+vec3(.025,.012,0.),s.g*(.30+.5*med)*(1.-.6*smoothstep(.45,.8,abs(gn.y)))); // iron
   c=mix(c,c*1.18+vec3(.055,.055,.052),s.b*.85);                       // clean scar
-  float li=s.a*smoothstep(.38,.74,med*.75+.35*cav-.05+(texture(uRockC,sp.xy/.61).r-.5)*.35*(1.-far)); c=mix(c,vec3(.105,.106,.100)*(1.+B.a*.6),li*.55);
+  float li=s.a*mix(smoothstep(.38,.74,med*.75+.35*mix(cav,.5,smoothstep(8.,30.,dist))-.05+(texture(uRockC,sp.xy/.61).r-.5)*.35*(1.-far)),.45,.85*smoothstep(8.,26.,dist)*(1.-smoothstep(60.,420.,dist))); c=mix(c,vec3(.105,.106,.100)*(1.+B.a*.6),li*.55);
   float flat1=smoothstep(.45,.8,abs(gn.y)); float st=saturate(s.r*(.55+.75*med))*(1.-flat1); c=mix(c,c*vec3(.15,.145,.15)+.008,st*.86);
-  float hair=smoothstep(.30,.12,D.w); c*=1.-.35*hair; c*=mix(.80+.34*cav,.45+1.05*cav,far*.8);
+  float hair=smoothstep(.30,.12,D.w); c*=1.-.35*hair; float bold=smoothstep(60.,420.,dist); c*=mix(.80+.34*cav,mix(.76+.46*cav,.45+1.05*cav,bold),far*.8);
   float ck=vRk.z; c=mix(c,c*vec3(.50,.46,.42),ck*.55);                  // old dirt inside cracks
+  // ridges take the wear: a century of hands, ice and grit leaves them paler and smoother than the hollows, which keep the grime
+  float edge=smoothstep(.58,.86,cav)*(1.-far)*(1.-li),grime=smoothstep(.42,.16,cav)*(1.-far); float smud=texture(uRockC,sp.xy/1.7+.4).r*.6+texture(uRockC,sp.xy/.37).r*.4; c*=1.+.20*edge*smud; c=mix(c,c*vec3(.62,.58,.53),grime*.55);
   float ch=vRk.y*smoothstep(.15,.75,B.a*.55+med*.5+vRk.y*.35); c=mix(c,vec3(.86,.87,.88),saturate(ch)*.80);
-  float wet=saturate(uWet*smoothstep(.35,.8,s.r+uWet*.35*med)); c*=1.-.45*wet;
-  rkR=mix(A.w*.72+.26,.80,saturate(ch)); rkR=mix(rkR,.95,li); rkR=mix(rkR,.55,st*.6); rkR=mix(rkR,.16,wet); rkR=mix(rkR,.78,far);
-  rkAO=vRk.x*mix(.62,1.08,cav); diffuseColor.rgb=c; }
+  float wet=saturate(uWet*smoothstep(.35,.8,s.r+uWet*.35*med)); float pl=texture(uRockC,vW.xz/3.7).r*.45+texture(uRockC,vW.xz/11.3+.3).r*.40+(1.-cav)*.30; rkPool=smoothstep(.965,.990,gn.y)*smoothstep(.84,.87,pl+uPool+uWet*.20)*(1.-smoothstep(90.,160.,dist)); // rain left standing where the rock is flat c*=1.-.45*wet;
+  rkR=mix(A.w*.72+.26,.80,saturate(ch)); rkR=clamp(rkR+(smud-.5)*.22-edge*.16+grime*.10,.2,1.); rkR=mix(rkR,.95,li); rkR=mix(rkR,.55,st*.6); rkR=mix(rkR,.16,wet); rkR=mix(rkR,.78,far*(1.-wet*.6)); if(rkPool>.001){ rkN=normalize(mix(rkN,vec3(0.,1.,0.)+vec3(vn(vW.xz*17.+uTime*1.6)-.5,0.,vn(vW.xz*17.-uTime*1.3+9.)-.5)*(.02+.05*uGust+.14*uStorm),rkPool)); c*=mix(1.,.42,rkPool); rkR=mix(rkR,.05,rkPool); gGloss=rkPool; } gGloss=max(gGloss,wet*.75);
+  rkAO=mix(vRk.x*mix(.62,1.08,cav),1.,rkPool*.8); diffuseColor.rgb=c; }
 `;
 /** The one granite material, used for the whole face from a kilometre away down to a fingertip. */
 export function rockMaterial(extra = {}) {
   const { hole, key, ...rest } = extra, m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 1, metalness: 0, specularIntensity: 0.75, ...rest });
   return patch(m, {
     key: 'rock' + (extra.key || ''), uniforms: { uNear: { value: new THREE.Vector3() }, uHoleBox: rockHole, uDetail: rockDetail }, shadeOffset: '+vNW*3.+vec3(0.,0.,9.)',
-    vertPars: 'attribute vec4 aRk; varying vec4 vRk;', vert: 'vRk=aRk;', fragPars: `${ROCK_FRAG}\nuniform vec4 uHoleBox; uniform float uDetail;`,
+    vertPars: 'attribute vec4 aRk; varying vec4 vRk;', vert: 'vRk=aRk;', fragPars: `${ROCK_FRAG}\nuniform vec4 uHoleBox; uniform float uDetail,uGust;`,
     albedo: `${extra.hole ? 'if(vW.x>uHoleBox.x&&vW.x<uHoleBox.y&&vW.y>uHoleBox.z&&vW.y<uHoleBox.w&&h12(gl_FragCoord.xy)<uDetail) discard;' : 'if(uDetail<.999&&h12(gl_FragCoord.xy)>=uDetail) discard;'}\n${ROCK_ALBEDO}`,
     rough: 'roughnessFactor=clamp(rkR,.08,1.);', normal: 'normal=normalize((viewMatrix*vec4(rkN,0.)).xyz);',
     emissive: 'float spD=length(vW-uCam); if(spD<6.){ vec2 sg=floor((abs(vNW.z)>.5?vW.xy:abs(vNW.x)>abs(vNW.y)?vW.zy:vW.xz)*330.); float sh=h12(sg); if(sh>.9955){ float tw=.5+.5*sin(sh*9000.+dot(uCam,vec3(41.,37.,29.))*1.7); totalEmissiveRadiance+=uSunCol*gSun*saturate(dot(rkN,uSunDir)+.1)*smoothstep(.90,1.,tw)*smoothstep(6.,2.5,spD)*(1.-saturate(vRk.y))*.32; } }', // mica that winks as you move

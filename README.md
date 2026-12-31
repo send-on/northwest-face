@@ -21,14 +21,30 @@ npm install
 npm run dev
 ```
 
-`?q=low|medium|high|ultra` forces a picture quality. `?debug` puts the game on `window.G`.
+`?q=ultra|high|performance|light` forces a picture setting, `?safe=1..3` forces a simpler picture, `?break=shade|mirror|eye|air|scene|half` fakes a failed step. `?debug` puts the game on `window.G`.
+
+## Picture settings
+
+One object, `GraphicsSettings` in `src/gfx/quality.js`, holds every number. Settings changes passes, resolution and shadows while the game runs; the detail of rock and forest is built at load.
+
+| | Ultra | High | Performance |
+| --- | --- | --- | --- |
+| Sun shadows | 4096, plus contact shadows | 3072, plus contact shadows | 2048 |
+| Sunbeams near the climber, valley air | 16 and 28 steps | 10 and 18 | 6 and 12 |
+| Ambient occlusion | GTAO, 3 slices | GTAO, 2 slices | short spiral |
+| Reflections | sky capture and SSR, 40 steps | sky capture and SSR, 24 steps | sky capture |
+| Rock relief | parallax, 10 steps | parallax, 6 steps | normal maps |
+| Background blur | 22 samples | 14 | 6 |
+| Dust | 2,600 | 1,500 | 500 |
+
+Phones start on Performance, and the weaker ones on a lighter form of it (`light`: 1024 shadows, no occlusion or blur). When frames drop under 54 a second the game lowers the resolution, then gives up blur, reflections and contact shade in turn. The speed readout in Settings shows what it is doing.
 
 ## How it is built
 
 - `src/world` the survey terrain, the face, and nine close-up stretches sculpted as a function in a worker
 - `src/climber` four bodies sculpted from distance fields (`tools/bake-climbers.mjs`), posed by hand-written inverse kinematics
 - `src/game/climb.js` the climbing: reach, balance, barn-door swing, grip, pump and nerve, with no graphics in it
-- `src/gfx` sky, clouds, sunlight for 21 June, rock, volumetric light, bloom and grading
+- `src/gfx` sky, clouds, sunlight for 21 June, rock, and the picture itself: GTAO, contact shadows, volumetric light, SSR, bloom, depth of field, auto-exposure, ACES
 - `tools` how the survey data was packed
 
 ## Credits

@@ -61,7 +61,7 @@ export class Sky {
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), new THREE.ShaderMaterial({
       glslVersion: THREE.GLSL3, side: THREE.BackSide, depthWrite: false, uniforms: U,
       vertexShader: 'out vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position*100.,1.); gl_Position=p.xyww; }',
-      fragmentShader: `${COMMON}\nin vec3 vD; layout(location=0) out vec4 o;\n${DOME}\nvoid main(){ o=vec4(dome(normalize(vD),true),1.); }`,
+      fragmentShader: `${COMMON}\nin vec3 vD; layout(location=0) out vec4 o;\n${DOME}\nvoid main(){ o=vec4(dome(normalize(vD),true),0.); }`,
     }));
     this.dome.frustumCulled = false; this.dome.renderOrder = 10;
     // What a climber on the wall is lit by: sky above, sunlit valley below, pale rock behind.
@@ -71,7 +71,7 @@ export class Sky {
       vertexShader: 'out vec3 vD; void main(){ vD=position; gl_Position=projectionMatrix*viewMatrix*vec4(position*10.,1.); }',
       fragmentShader: `${COMMON}\nin vec3 vD; layout(location=0) out vec4 o; uniform float uWallVis;\n${DOME}
         void main(){ vec3 d=normalize(vD); vec3 c=min(dome(vec3(d.x,abs(d.y),d.z),false),vec3(9.)); vec3 land=vec3(.17,.165,.13)*(uAmb*.8+uSunCol*max(uSunDir.y,.05)*.45*(1.-uCover*.4)); land=mix(land,skyCol(normalize(vec3(d.x,.06,d.z)))*.8,.35*exp(-max(-d.y,0.)*3.)); c=mix(land,c,smoothstep(-.04,.05,d.y));
-        vec3 rock=vec3(.33,.31,.28)*(uAmb*.6+uSunCol*max(uSunDir.z,0.)*.5*uWallVis); c=mix(c,rock,smoothstep(-.12,-.3,d.z)); o=vec4(c,1.); }`,
+        vec3 rock=vec3(.33,.31,.28)*(uAmb*.6+uSunCol*max(uSunDir.z,0.)*.5*uWallVis); c=mix(c,rock,smoothstep(-.12,-.3,d.z)*uWallVis); o=vec4(c,1.); }`,
     })));
   }
   renderLut() { draw(this.r, this.mLut, this.lut); }

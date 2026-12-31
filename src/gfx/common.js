@@ -11,6 +11,8 @@ export const U = {
   uCloudOff: { value: new THREE.Vector2() },
   uSky: { value: null }, uClouds: { value: null }, uCloudsB: { value: null }, uCloudMix: { value: 0 }, uVol: { value: null },
   uSh0: { value: null }, uSh1: { value: null }, uSh2: { value: null }, uRockA: { value: null }, uRockB: { value: null }, uRockC: { value: null }, uRockD: { value: null },
+  uLs: { value: null }, uLm: { value: new THREE.Matrix4() }, uLocal: { value: 0 }, // the sun's shadow map, for dust and air
+  uRelief: { value: 0 }, uPool: { value: 0.06 },
 };
 
 /** Survey squares around Half Dome: centre x, centre z, size in metres. */
@@ -75,8 +77,9 @@ export const rt = (w, h, o = {}) => new THREE.WebGLRenderTarget(w, h, {
   type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, ...o,
 });
 
-/** Teaches a three.js PBR material about mountain shade, cloud shade and our extra shading code. */
-export function patch(mat, { key = 'nf', vertPars = '', vert = '', fragPars = '', albedo = '', rough = '', normal = '', ao = '', emissive = '', uniforms = {}, shadeOffset = '' } = {}) {
+/** Teaches a three.js PBR material about mountain shade, cloud shade and our extra shading code.
+ *  gKey is the sunlight that really arrives, shadows included; gGloss, written to alpha, asks for a screen-space reflection; gCoat drives clearcoat. */
+export function patch(mat, { key = 'nf', vertPars = '', vert = '', fragPars = '', albedo = '', rough = '', normal = '', ao = '', emissive = '', coat = '', uniforms = {}, shadeOffset = '' } = {}) {
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U, uniforms);
     s.vertexShader = s.vertexShader
@@ -84,16 +87,22 @@ export function patch(mat, { key = 'nf', vertPars = '', vert = '', fragPars = ''
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\nvObj=position;`)
       .replace('#include <project_vertex>', `${vert}\n#include <project_vertex>\n{ vec4 q=vec4(transformed,1.); vec3 qn=objectNormal;\n#ifdef USE_INSTANCING\nq=instanceMatrix*q; qn=mat3(instanceMatrix)*qn;\n#endif\nvW=(modelMatrix*q).xyz; vNW=normalize(mat3(modelMatrix)*qn); }`);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vW; varying vec3 vNW; varying vec3 vObj;\n${COMMON.replace(/precision[^;]*;/g, '')}\nfloat gSun=1.;\n${fragPars}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vW; varying vec3 vNW; varying vec3 vObj;\n${COMMON.replace(/precision[^;]*;/g, '')}\nfloat gSun=1.,gCoat=0.,gGloss=0.; vec3 gKey=vec3(0.);\n${fragPars}`)
       .replace('#include <clipping_planes_fragment>', `gSun=sunVis(vW${shadeOffset});\n#include <clipping_planes_fragment>`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${albedo}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${rough}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${normal}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${emissive}`)
+      .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\n${coat ? `#ifdef USE_CLEARCOAT\n${coat}\n#endif` : ''}`)
+      .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n#ifdef OPAQUE\ngl_FragColor.a=saturate(max(gGloss,smoothstep(.45,.10,roughnessFactor)));\n#endif')
       .replace('#include <aomap_fragment>', `${ao}\n#include <aomap_fragment>`)
-      .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace(/getDirectionalLightInfo\( directionalLight, directLight \);/g, 'getDirectionalLightInfo( directionalLight, directLight ); if(UNROLLED_LOOP_INDEX==0) directLight.color*=gSun;'));
+      .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace(/getDirectionalLightInfo\( directionalLight, directLight \);/g, 'getDirectionalLightInfo( directionalLight, directLight ); if(UNROLLED_LOOP_INDEX==0) directLight.color*=gSun;')
+        .replace(/getShadow\( directionalShadowMap\[ i \]([^;]*?)\) : 1\.0;/g, 'mix( 1., getShadow( directionalShadowMap[ i ]$1), smoothstep(0.,.10,min(min(vDirectionalShadowCoord[ i ].x,vDirectionalShadowCoord[ i ].y),min(1.-vDirectionalShadowCoord[ i ].x,1.-vDirectionalShadowCoord[ i ].y))) ) : 1.0;') // cast shadows fade out at the rim of the map instead of stopping at a line
+        .replace(/(getDirectionalLightInfo[\s\S]*?)(RE_Direct\()/g, '$1if(UNROLLED_LOOP_INDEX==0) gKey=directLight.color;\n\t\t$2'));
   };
   mat.customProgramCacheKey = () => key;
   return mat;
 }
+/** 1 when the picture setting pays for clearcoat on the climbers */
+export const looks = { coat: 0 };
 export const nap = () => new Promise((r) => setTimeout(r, 0));
