@@ -39,7 +39,7 @@ export class Terrain {
         fragmentShader: `${COMMON}
           in vec3 vW; in vec2 vU; layout(location=0) out vec4 o; uniform sampler2D uN,uC,uV,uHole,uRockA,uRockB,uRockC,uRockD; uniform vec4 uL; uniform vec3 uIn;
           void main(){ if(uL.w>.5){ vec2 q=abs(vW.xz-uIn.xy)/uIn.z; if(max(q.x,q.y)<.493) discard; }
-            vec3 n=normalize(texture(uN,vU).xyz*vec3(2.,1.,2.)-vec3(1.,0.,1.)); if(uL.w<.5&&n.y<.56){ vec2 hq=texture(uHole,vec2((vW.x+320.5)/980.,(vW.y+120.5)/718.)).rg; if(hq.r>.5&&abs(hq.g*680.-260.-vW.z)<26.) discard; }
+            vec3 n=normalize(texture(uN,vU).xyz*vec3(2.,1.,2.)-vec3(1.,0.,1.)); if(uL.w<.5&&n.y<.56){ vec2 hq=texture(uHole,vec2((vW.x+320.5)/980.,(vW.y+120.5)/718.)).rg; if(hq.r>.5&&abs(hq.g*680.-260.-vW.z)<8.5) discard; }
             vec3 c=texture(uC,vU).rgb; c=c*c*.6; if(uL.w>2.5) c=mix(c,vec3(dot(c,vec3(.3,.5,.2)))*vec3(.86,.92,1.),.72)*.8; float veg=texture(uV,vU).r; vec3 rd=vW-uCam; float D=length(rd); rd/=D;
             float steep=smoothstep(.80,.45,n.y);
             // bare granite: water streaks and joints down the fall line, dark patina where it lies back; painted from three sides so it never swirls
