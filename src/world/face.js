@@ -17,10 +17,10 @@ export class Face {
     const st = this.q.face, xs = [], ys = []; for (let x = -300; x <= 655; x += st) xs.push(x); for (let y = -115; y <= 596; y += st) ys.push(y);
     const nx = xs.length, ny = ys.length, pos = new Float32Array(nx * ny * 3), nor = new Float32Array(nx * ny * 3), rk = new Float32Array(nx * ny * 4), steep = new Uint8Array(nx * ny);
     for (let j = 0, k = 0; j < ny; j++) for (let i = 0; i < nx; i++, k++) {
-      const x = xs[i], y = ys[j], z = this.z(x, y), e = Math.max(1, st * 0.6), gx = (this.z(x + e, y) - this.z(x - e, y)) / (2 * e), gy = (this.z(x, y + e) - this.z(x, y - e)) / (2 * e), L = 1 / Math.hypot(gx, gy, 1);
+      const x = xs[i], row = ys[j], y = Math.min(row, this.rimAt(x) + 0.1), z = this.z(x, y), e = Math.max(1, st * 0.6), gx = (this.z(x + e, y) - this.z(x - e, y)) / (2 * e), gy = (this.z(x, y + e) - this.z(x, y - e)) / (2 * e), L = 1 / Math.hypot(gx, gy, 1);
       pos.set([x, y, z], k * 3); nor.set([-gx * L, -gy * L, L], k * 3);
       let bl = 0; for (const [a, b] of [[6, 0], [-6, 0], [0, 8], [0, -8], [14, 5], [-14, 5]]) bl += this.z(x + a, y + b); rk[k * 4] = Math.min(1, Math.max(0.45, 0.95 - (bl / 6 - z) * 0.09));
-      steep[k] = y < this.rimAt(x) + 1 && Math.hypot(gx, gy) < 1.9 && z < 300 && z > -240 ? 1 : 0;
+      steep[k] = row < this.rimAt(x) + 1 && Math.hypot(gx, gy) < 1.9 && z < 300 && z > -240 ? 1 : 0;
     }
     const idx = []; const hole = new Uint8Array(this.w * this.h * 2); for (let i = 0; i < this.w * this.h; i++) hole[i * 2 + 1] = Math.min(255, Math.max(0, ((this.F.data[i] + 260) / 680) * 255));
     for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1; const za = pos[a * 3 + 2], zb = pos[b * 3 + 2], zc = pos[c * 3 + 2], zd = pos[d * 3 + 2]; if (Math.max(za, zb, zc, zd) - Math.min(za, zb, zc, zd) > st * 3.4) continue; if (steep[a] + steep[b] + steep[c] + steep[d] >= 2) { idx.push(a, b, c, b, d, c); if (steep[a] + steep[b] + steep[c] + steep[d] === 4) for (let v = 0; v < st; v++) for (let u = 0; u < st; u++) { const X = Math.round(xs[i] + u - this.x0), Y = Math.round(ys[j] + v - this.fy0); if (X >= 0 && Y >= 0 && X < this.w && Y < this.h) hole[(Y * this.w + X) * 2] = 255; } } }

@@ -22,5 +22,5 @@ export class Wall {
     for (const k of [...this.cache.keys()]) if (Math.abs(k - i) > 2 && k !== this.live) { this.cache.get(k).then((g) => g.children.forEach((c) => c.geometry.dispose())); this.cache.delete(k); }
     return p;
   }
-  async show(i) { const g = await this.prepare(i); this.group.clear(); this.group.add(g); this.live = i; const s = SECTIONS[i], H = this.shape(i).H; rockHole.value.set(s.x - 10.4, s.x + 10.4, s.y - 2.4, s.y + H + 3.2); return g; }
+  async show(i) { const g = await this.prepare(i); this.group.clear(); this.group.add(g); this.live = i; const s = SECTIONS[i], H = this.shape(i).H; rockHole.value.set(s.x - 10.4, s.x + 10.4, s.y - 2.4, s.y + H + (s.ledges[s.ledges.length - 1].summit ? 40 : 3.2)); return g; }
 }
