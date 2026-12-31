@@ -4,7 +4,7 @@ import { Sky } from './sky.js';
 import { Daylight } from './daylight.js';
 import { Pipeline } from './pipeline.js';
 import { paintRock } from './rock.js';
-import { chooseQuality, Governor } from './quality.js';
+import { chooseQuality, Governor, picture } from './quality.js';
 import { loadPack, loadImage } from '../world/pack.js';
 import { Terrain, LandShade } from '../world/terrain.js';
 import { Face } from '../world/face.js';
@@ -34,7 +34,7 @@ export class Engine {
     this.forest = await plantForest(this.terrain, q, await loadImage('/world/v1.jpg')); scene.add(this.forest); await nap();
     this.shade = new LandShade(r, this.terrain, q.shade); this.sky = new Sky(r, q); scene.add(this.sky.dome);
     const { sun, rim, fill } = this.day; sun.castShadow = true; sun.shadow.mapSize.set(q.shadow, q.shadow); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.012; sun.shadow.radius = 2.2; Object.assign(sun.shadow.camera, { near: 5, far: 160, left: -11, right: 11, top: 11, bottom: -11 }); scene.add(sun, sun.target, rim, rim.target, fill);
-    this.pipe = new Pipeline(r, q, scene); step(0.68, 'Lighting the sky'); await nap();
+    this.pipe = new Pipeline(r, q, scene); if (picture.safe) this.pipe.setSafe(picture.safe); step(0.68, 'Lighting the sky'); await nap();
   }
   async warm(step, a = 0.7, b = 0.85) { this.day.update(0); this.sky.renderLut(); this.shade.update(true); let n = 0; await this.sky.prime(async () => { step(Math.min(b, a + ++n * 0.003), 'Gathering clouds'); await nap(); }); this.relight(); }
   relight() { this.sky.renderLut(); this.sky.environment(this.scene, this.wallVis); this.envStamp = this.day.stamp; this.envT = 0; }
@@ -42,11 +42,21 @@ export class Engine {
   jump() { this.day.update(0); this.sky.renderLut(); this.shade.k = 0; this.shade.update(true); this.relight(); }
   shadowSpan(s) { const c = this.day.sun.shadow.camera; if (c.right === s) return; c.left = c.bottom = -s; c.right = c.top = s; c.updateProjectionMatrix(); }
   resize() { const w = innerWidth, h = innerHeight, d = devicePixelRatio || 1; this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); const pr = d >= 2 && Math.min(w, h) < 900 ? this.q.pr * 1.25 : Math.min(this.q.pr, Math.max(1, d * 0.9)); this.pipe.resize(w, h, pr * this.gov.scale); }
+  /** once the title is up, and now and then after: is there really a picture? If not, step down to a simpler one */
+  check() {
+    const p = this.pipe, x = p.fx; if (this.time < (this.nextLook ?? 0.8) || x.fade < 0.97 || x.white > 0.03 || x.tunnel > 0.3) return;
+    let s; try { s = p.look(); } catch (e) { this.nextLook = 1e9; picture.note = 'not available on this device'; return; }
+    const off = Object.keys(s).filter((k) => s[k] !== 'ok'), gl = this.r.getContext(); const fine = s.screen === 'ok' && s.scene === 'ok'; this.good = fine ? (this.good || 0) + 1 : 0;
+    this.dead ??= (this.r.info.programs || []).filter((q) => q.program && !gl.getProgramParameter(q.program, gl.LINK_STATUS)).map((q) => q.name || q.cacheKey.slice(0, 12));
+    if (!fine && p.safe < 3) { this.log = `${this.log ? this.log + '; ' : ''}${off.map((k) => `${k} ${s[k]}`).join(', ')}`; p.setSafe(s.scene === 'ok' ? p.safe + 1 : Math.max(2, p.safe + 1)); picture.safe = p.safe; this.nextLook = this.time + 0.25; }
+    else this.nextLook = this.time + (this.good > 4 ? 1e9 : this.good > 1 ? 9 : 2.5);
+    picture.note = (fine ? (p.safe ? `simpler picture ${p.safe} of 3 in use` : 'all good') : 'still dark') + (this.log ? ` (${this.log})` : '') + (this.dead.length ? `, failed: ${this.dead.join(', ')}` : '') + `. ${this.q.name}, ${this.q.gpu || ''}`.trimEnd();
+  }
   frame(dt, raw = dt) {
     this.time += dt; this.frameN++; U.uTime.value = this.time; U.uCloudOff.value.addScaledVector(this.wind, dt * (1 + this.day.storm)); this.day.update(dt); this.sky.renderLut(); this.sky.clouds(dt); this.shade.update(false);
     this.envT += dt; if (this.day.stamp !== this.envStamp && this.envT > 1.2) this.relight();
     this.terrain.update(this.cam); const L = this.day.sun, f = this.focus, g = 0.25; L.target.position.set(Math.round(f.x / g) * g, Math.round(f.y / g) * g, Math.round(f.z / g) * g); L.position.copy(L.target.position).addScaledVector(U.uSunDir.value, 80); L.target.updateMatrixWorld(); { const lo = 1 - Math.min(1, Math.max(0, (U.uSunDir.value.y - 0.04) / 0.2)); L.shadow.normalBias = 0.012 + 0.07 * lo * lo; L.shadow.radius = 2.2 + 3 * lo; } const R = this.day.rim; R.target.position.copy(L.target.position); R.position.copy(L.target.position).add(this.rimV ||= new THREE.Vector3(-30, 46, 9)); R.target.updateMatrixWorld(); R.intensity = 0.42 * this.day.close; // a cool edge from the open sky above
     this.r.shadowMap.needsUpdate = this.frameN < 4 || !(this.q.lite && this.frameN % 2) || this.gov.strain === 0;
-    this.pipe.exposure = this.day.exposure * (this.exposureMul || 1); this.pipe.render(this.cam, L, this.gov.strain); if (this.gov.tick(raw)) this.resize();
+    this.pipe.exposure = this.day.exposure * (this.exposureMul || 1); this.pipe.render(this.cam, L, this.gov.strain); this.check(); if (this.gov.tick(raw)) this.resize();
   }
 }

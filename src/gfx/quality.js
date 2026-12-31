@@ -15,8 +15,11 @@ export function chooseQuality(gl) {
   else if (/SwiftShader|llvmpipe|Software/i.test(gpu)) id = 'low';
   else if (/Intel/i.test(gpu) && !/Arc/i.test(gpu)) id = 'medium';
   else if (/RTX|RX [67-9]\d{3}|M[1-9] (Pro|Max|Ultra)/i.test(gpu)) id = 'ultra';
+  if (matchMedia('(pointer: coarse)').matches) return { id, forced: false, gpu, ...TIERS[id], msaa: 0, pr: TIERS[id].pr * 1.12 }; // phones: sharper instead of smoothed, which more of them can do
   return { id, forced: false, gpu, ...TIERS[id] };
 }
+/** What this device has shown it can draw. Kept, so a phone that once came out black starts with the picture that worked. */
+export const picture = { get safe() { return Math.min(3, +(localStorage.getItem('nf.safe') || 0) || 0); }, set safe(k) { k ? localStorage.setItem('nf.safe', k) : localStorage.removeItem('nf.safe'); }, note: '' };
 /** Nudges the render resolution so the picture stays smooth. */
 export class Governor {
   constructor() { this.scale = 1; this.t = 0; this.n = 0; this.cool = 3; this.bad = 0; this.strain = 0; }

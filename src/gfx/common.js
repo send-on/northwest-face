@@ -26,10 +26,23 @@ uniform sampler2D uSky,uClouds,uCloudsB,uSh0,uSh1,uSh2; uniform sampler3D uVol;
 #ifndef saturate
 #define saturate(a) clamp(a,0.,1.)
 #endif
+// Phone chips follow the letter of GLSL, where these are undefined: smoothstep with its edges swapped, and pow of a negative. Ours are defined everywhere.
+float ssx(float a,float b,float x){ float t=clamp((x-a)/(b-a),0.,1.); return t*t*(3.-2.*t); }
+vec2 ssx(float a,float b,vec2 x){ vec2 t=clamp((x-a)/(b-a),0.,1.); return t*t*(3.-2.*t); }
+vec3 ssx(float a,float b,vec3 x){ vec3 t=clamp((x-a)/(b-a),0.,1.); return t*t*(3.-2.*t); }
+vec3 ssx(vec3 a,vec3 b,vec3 x){ vec3 t=clamp((x-a)/(b-a),0.,1.); return t*t*(3.-2.*t); }
+float pwx(float a,float b){ return pow(max(abs(a),1e-9),b); }
+vec2 pwx(vec2 a,vec2 b){ return pow(max(abs(a),1e-9),b); }
+vec3 pwx(vec3 a,vec3 b){ return pow(max(abs(a),1e-9),b); }
+vec4 pwx(vec4 a,vec4 b){ return pow(max(abs(a),1e-9),b); }
+#define smoothstep ssx
+#define pow pwx
+/** a broken number never gets past here */
+vec3 ok3(vec3 c,vec3 f){ float s=c.r+c.g+c.b; return s<1e6&&s>-1e6?c:f; }
 float h12(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 vec2 h22(vec2 p){ vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); q+=dot(q,q.yzx+33.33); return fract((q.xx+q.yz)*q.zy); }
 float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h12(i),h12(i+vec2(1.,0.)),f.x),mix(h12(i+vec2(0.,1.)),h12(i+1.),f.x),f.y); }
-vec2 skyUV(vec3 d){ float e=asin(clamp(d.y,-1.,1.))/(PI*.5); return vec2(atan(d.z,d.x)/(2.*PI)+.5,.5+.5*sign(e)*sqrt(abs(e))); }
+vec2 skyUV(vec3 d){ float e=asin(clamp(d.y,-1.,1.))/(PI*.5); return vec2(atan(d.z,abs(d.x)+abs(d.z)>1e-6?d.x:1.)/(2.*PI)+.5,.5+.5*sign(e)*sqrt(abs(e))); }
 vec3 skyCol(vec3 d){ return textureLod(uSky,skyUV(d),0.).rgb; }
 float hg(float c,float g){ float g2=g*g; return (1.-g2)/(4.*PI*pow(1.+g2-2.*g*c,1.5)); }
 float cloudShade(vec3 p){ vec3 q=p+uSunDir*(1900.-p.y)/max(uSunDir.y,.12); float n=texture(uVol,vec3((q.xz+uCloudOff)/9000.,.35).xzy).r; n=smoothstep(1.02-uCover*.78,1.14-uCover*.55,n+.18); return 1.-n*.78; }

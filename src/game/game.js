@@ -3,6 +3,7 @@ import { Engine } from '../gfx/engine.js';
 import { U, nap } from '../gfx/common.js';
 import { Wall } from '../world/wall.js';
 import { rockDetail } from '../gfx/rock.js';
+import { picture } from '../gfx/quality.js';
 import { SECTIONS } from '../world/sections.js';
 import { KIND } from '../world/wallfn.js';
 import { CREW } from '../climber/people.js';
@@ -40,7 +41,7 @@ export class Game {
     this.st = 'title'; this.sweepT = 0; this.ui.setHud(false); this.ui.coach(null); this.ui.card(null); this.ui.skip(false); this.only(); this.relic.g.visible = false; this.paused = false; this.t0 = this.t; const e = this.e, d = e.day; if (!first) { d.set({ hour: 19.35, cover: 0.34, storm: 0, haze: 1, mist: 0.75, wet: 0 }, true); d.close = 0; e.jump(); this.fadeIn(); } e.pipe.fx.dof = 0;
     const sv = store.get('nf.save', null); const go = () => { this.sec = 0; this.total = this.fresh(); this.choose(); }; this.ui.title({ open: OPEN, saved: sv && SECTIONS[sv.sec] ? sv : null, go, cont: () => { this.sec = sv.sec; this.total = { ...this.fresh(), ...sv.total }; this.start(OPEN ? this.me : CREW.find((c) => c.id === sv.id) || CREW[0]); }, wall: () => this.ui.wall(this.sec, (i) => { this.sec = i; this.total = this.fresh(); this.choose(); }, () => this.toTitle(true)), about: () => this.settings(() => this.toTitle(true)) }); this.au.play('ui');
   }
-  settings(back) { const o = { ...this.opt, easy: +this.opt.easy, guided: +this.opt.guided, quality: localStorage.getItem('nf.quality') || 'auto', sound: this.au.on ? 'on' : 'off' }; this.ui.settings(o, (k, v) => { if (k === 'quality') { if (v === 'auto') localStorage.removeItem('nf.quality'); else localStorage.setItem('nf.quality', v); setTimeout(() => location.reload(), 250); } else if (k === 'sound') this.au.toggle(v === 'on'); else { this.opt[k] = +v; store.set('nf.opt', this.opt); if (this.c) { this.c.easy = this.opt.easy; this.c.guided = !!this.opt.guided; } } }, back); }
+  settings(back) { const o = { ...this.opt, easy: +this.opt.easy, guided: +this.opt.guided, quality: localStorage.getItem('nf.quality') || 'auto', sound: this.au.on ? 'on' : 'off', note: picture.note }; this.ui.settings(o, (k, v) => { if (k === 'quality') { picture.safe = 0; if (v === 'auto') localStorage.removeItem('nf.quality'); else localStorage.setItem('nf.quality', v); setTimeout(() => location.reload(), 250); } else if (k === 'sound') this.au.toggle(v === 'on'); else { this.opt[k] = +v; store.set('nf.opt', this.opt); if (this.c) { this.c.easy = this.opt.easy; this.c.guided = !!this.opt.guided; } } }, back); }
   /** the climbers wait at the foot of the wall, facing you */
   async choose() {
     const n = (this.pickN = (this.pickN || 0) + 1); await this.fadeOut(); this.st = 'select'; const e = this.e; if (this.wall.live !== 0) await this.wall.show(0); e.day.set({ hour: 17.4, cover: 0.24, storm: 0, haze: 1, mist: 0.4 }, true); e.day.close = 1; e.jump(); const s = SECTIONS[0], W = this.wall.shape(0); this.line = OPEN ? [] : CREW.map((c, i) => ({ c, x: s.x + (i - 1.5) * 0.86 }));
