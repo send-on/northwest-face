@@ -27,19 +27,23 @@ export function motes(n) { // each speck asks the sun's shadow map whether it is
 /** Rings on the rock that show what is in reach. Drawn last, over the finished picture. */
 export class Marks {
   constructor(n = 40) {
-    this.n = n; const g = (this.g = quadGeo(0)); this.p = dyn(n, 3); this.a = dyn(n, 4); this.c = dyn(n, 3); g.setAttribute('iP', this.p); g.setAttribute('iA', this.a); g.setAttribute('iC', this.c); this.k = 0;
-    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, uniforms: { uT: U.uTime, uAsp: { value: 1 }, uPx: { value: 0.004 } }, vertexShader: `in vec3 iP,iC; in vec4 iA; uniform float uAsp; out vec2 q; flat out vec4 a; flat out vec3 c; void main(){ q=position.xy; a=iA; c=iC; vec4 m=projectionMatrix*viewMatrix*vec4(iP,1.); m.xy+=position.xy*vec2(1./uAsp,1.)*iA.x*m.w; gl_Position=m; }`,
+    this.n = n; const g = (this.g = quadGeo(0)); this.p = dyn(n, 3); this.a = dyn(n, 4); this.c = dyn(n, 3); this.o = dyn(n, 2); g.setAttribute('iO', this.o); g.setAttribute('iP', this.p); g.setAttribute('iA', this.a); g.setAttribute('iC', this.c); this.k = 0;
+    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, uniforms: { uT: U.uTime, uAsp: { value: 1 }, uPx: { value: 0.004 } }, vertexShader: `in vec3 iP,iC; in vec2 iO; in vec4 iA; uniform float uAsp; out vec2 q; flat out vec4 a; flat out vec3 c; void main(){ q=position.xy; a=iA; c=iC; vec4 m=projectionMatrix*viewMatrix*vec4(iP,1.); m.xy+=(iO+position.xy*vec2(1./uAsp,1.)*iA.x)*m.w; gl_Position=m; }`,
       fragmentShader: `precision highp float; in vec2 q; flat in vec4 a; flat in vec3 c; uniform float uT,uPx; out vec4 o; float ring(float r,float R,float w){ float e=fwidth(r)*1.2; return smoothstep(w+e,w,abs(r-R)); } void main(){ float r=length(q),k=a.y,p=a.z; vec4 s=vec4(0.); float e=fwidth(r)*1.2;
         if(k<.5){ float d=smoothstep(.34+e,.34,r); s=vec4(c,d*.95); float sh=smoothstep(.62,.3,r)*.35; s=mix(vec4(0.,0.,0.,sh),s,d); }
         else if(k<1.5){ float pu=.86+.05*sin(uT*4.2); float R=ring(r,pu,.05),d=smoothstep(.20+e,.20,r); float sh=ring(r,pu,.13)*.35+smoothstep(.36,.18,r)*.3; s=vec4(0.,0.,0.,sh); s=mix(s,vec4(c,1.),max(R,d)); if(p>.5){ float an=atan(q.x,q.y); float da=ring(r,.62,.035)*step(.5,fract(an*2.546+uT*.5)); s=mix(s,vec4(1.,.72,.25,1.),da); } }
         else if(k<2.5){ float gold=ring(r,.36,.085),R=mix(.98,.12,p); float in1=smoothstep(.10,.02,abs(R-.36)); s=vec4(0.,0.,0.,ring(r,.36,.16)*.35); s=mix(s,vec4(1.,.76,.28,1.),gold*(.55+.45*in1)); s=mix(s,vec4(mix(c,vec3(1.),.55),1.),ring(r,R,.045)); s.a=max(s.a,smoothstep(.3,.0,r)*.25*in1); s.rgb=mix(s.rgb,vec3(1.,.85,.5),step(r,.3)*in1*.6); }
+        else if(k>4.5){ float lv=floor(p),an=fract(p)*6.2831853,cs=cos(an),sn=sin(an),b=.5+.5*sin(uT*5.2),on=step(.5,lv); vec2 g=vec2(q.x*cs-q.y*sn,q.x*sn+q.y*cs); float th=atan(g.x,-g.y)/6.2831853+.5,sg=floor(th*3.),gp=abs(fract(th*3.)-.5),lit=step(sg+.5,lv),halo=exp(-r*r*6.5)*(.5+.25*b)*on;
+          float sh=smoothstep(.84,.4,r)*.5; s=vec4(0.,0.,0.,sh); s=mix(s,vec4(c,1.),clamp(halo,0.,1.)); float seg=ring(r,.56,.055)*smoothstep(.47,.44,gp); s=mix(s,vec4(mix(vec3(.9,.86,.78),mix(c,vec3(1.),.15),lit),1.),seg*mix(.32,1.,lit));
+          float ch=0.; for(int i=0;i<2;i++){ float y=g.y-(float(i)*.2-.02)-.03*b*on; float d=abs(y+abs(g.x)*.85); ch=max(ch,smoothstep(.062+e,.062,d)*step(abs(g.x),.21)); } s=mix(s,vec4(mix(vec3(.92,.88,.8),vec3(1.,.98,.9),on),1.),ch*mix(.55,1.,on)); s.a*=smoothstep(1.,.9,r); }
         else if(k>3.5){ float b=.5+.5*sin(uT*4.6),R0=.40+.05*b*p,w=fract(uT*.85),halo=exp(-r*r*9.)*(.55+.3*b*p); float sh=smoothstep(.62,.25,r)*.42; s=vec4(0.,0.,0.,sh); s=mix(s,vec4(c,1.),clamp(halo,0.,1.)); s=mix(s,vec4(mix(c,vec3(1.),.35),1.),ring(r,R0,.055)); s=mix(s,vec4(1.,.97,.86,1.),smoothstep(.15+e,.15,r)); float rp=ring(r,mix(.42,.95,w),.03)*(1.-w)*p; s=mix(s,vec4(c,1.),rp*.9); s.a*=smoothstep(1.,.92,r); }
         else { float R=.55+.4*fract(uT*2.2); s=vec4(1.,.34,.22,ring(r,R,.06)*(1.-fract(uT*2.2))+ring(r,.5,.05)*p); }
         s.a*=a.w; if(s.a<.004) discard; o=s; }` })); this.mesh.frustumCulled = false;
   }
   begin() { this.k = 0; }
-  put(p, size, kind, prog, alpha, col) { if (this.k >= this.n) return; const i = this.k++; this.p.setXYZ(i, p.x, p.y, p.z); this.a.setXYZW(i, size, kind, prog, alpha); this.c.setXYZ(i, ...col); }
-  end(cam) { this.g.instanceCount = this.k; this.p.needsUpdate = this.a.needsUpdate = this.c.needsUpdate = true; this.mesh.material.uniforms.uAsp.value = cam.aspect; this.mesh.visible = this.k > 0; }
+  /** ox, oy: how far to one side of the point it is drawn, as a share of the picture */
+  put(p, size, kind, prog, alpha, col, ox = 0, oy = 0) { if (this.k >= this.n) return; const i = this.k++; this.p.setXYZ(i, p.x, p.y, p.z); this.a.setXYZW(i, size, kind, prog, alpha); this.c.setXYZ(i, ...col); this.o.setXY(i, ox, oy); }
+  end(cam) { this.g.instanceCount = this.k; this.o.needsUpdate = this.p.needsUpdate = this.a.needsUpdate = this.c.needsUpdate = true; this.mesh.material.uniforms.uAsp.value = cam.aspect; this.mesh.visible = this.k > 0; }
 }
 
 /** An old ring piton with a carabiner and a scrap of sling: hammered steel, aluminium and faded nylon. */

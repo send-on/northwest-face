@@ -11,7 +11,8 @@ export const COACH = {
 };
 /** simple play: what each step of the first climb says, by touch and by keyboard or mouse */
 export const TEACH = {
-  tap: ['Tap the glowing hold', 'Click the glowing hold, or press <kbd>Space</kbd>'], again: ['Great! Tap the next one', 'Great! Now the next one'], bar: ['Each move uses <b>strength</b>', 'Each move uses <b>strength</b>'],
+  tap: ['Tap the glowing hold', 'Click the glowing hold, or press <kbd>Space</kbd>'],
+  two: ['<i class="big"></i>Big reach: fast, but tiring<br><i class="sml"></i>Small step: slow, but safe', '<i class="big"></i>Big reach: fast, but tiring <kbd>W</kbd><br><i class="sml"></i>Small step: slow, but safe <kbd>Space</kbd>'], weak: ['Too tired for that reach. Take the blue hold, or <b>Rest</b>', 'Too tired for that reach. Take the blue hold, or rest with <kbd>R</kbd>'], pick: ['Tap a glowing hold', 'Click a glowing hold, or press <kbd>Space</kbd>'], again: ['Great! Tap the next one', 'Great! Now the next one'], bar: ['Each move uses <b>strength</b>', 'Each move uses <b>strength</b>'],
   rest: ['Tired arms! Tap <b>Rest</b>', 'Tired arms! Click <b>Rest</b>, or press <kbd>R</kbd>'], fill: ['Resting. Your strength is coming back', 'Resting. Your strength is coming back'], go: ['Ready! Climb to the ledge at the top', 'Ready! Climb to the ledge at the top'],
   empty: ['No strength left! Tap <b>Rest</b> now', 'No strength left! Press <kbd>R</kbd> now'], feet: ['Stepping up for a better reach', 'Stepping up for a better reach'], loose: ['That rock is loose. Move on quickly!', 'That rock is loose. Move on quickly!'],
 };

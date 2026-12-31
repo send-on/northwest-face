@@ -1,6 +1,8 @@
 // The climbing itself: balance, reach, grip, pump and nerve. No graphics in here, so it can be tested on its own.
-import { KIND } from '../world/wallfn.js';
+import { KIND, rng } from '../world/wallfn.js';
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), ss = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }, mix = (a, b, t) => a + (b - a) * t, dist = (a, b) => Math.hypot(a.u - b.u, a.v - b.v);
+/** in simple play: a move up to here is an ordinary one, and two holds on offer are never closer than a thumb needs */
+export const PLAIN = 0.46, APART = 0.27, HANG = 0.25, SHAKE = 22;
 export const LIMBS = ['LH', 'RH', 'LF', 'RF'];
 
 /** distance from a point to a convex shape given by up to four points */
@@ -14,10 +16,33 @@ function outside(p, pts) {
 export class Climb {
   constructor(shape, who, o = {}) {
     this.W = shape; this.sec = shape.sec; const H = (this.H = who.H); this.small = clamp((1.78 - H) / 0.18, 0, 1); this.guided = o.guided !== false; this.easy = o.easy || 0; this.simple = !!o.simple; /* simple: one strength, no slips or misses, and the right technique comes by itself */
-    this.d = { sw: 0.105 * H, torso: 0.285 * H, arm: 0.392 * H * 0.955, hw: 0.055 * H, leg: 0.478 * H * 0.975 }; this.ev = []; this.stats = { moves: 0, solid: 0, slips: 0, falls: 0, rests: 0, tech: {} }; this.t = 0; this.reset();
+    this.d = { sw: 0.105 * H, torso: 0.285 * H, arm: 0.392 * H * 0.955, hw: 0.055 * H, leg: 0.478 * H * 0.975 }; this.ev = []; this.stats = { moves: 0, solid: 0, slips: 0, falls: 0, rests: 0, big: 0, tech: {} }; this.t = 0; this.R = rng(((shape.seed || 1) * 1009) | 0); /* the same climb every time */ this.reset();
   }
+  /** how far along the climb a hold is */
+  along(h, d = this.dirNow()) { return h.chim ? h.v : h.u * d.u + h.v * d.v; }
+  /**
+   * Simple play: what one hand move takes out of the arms, in hundredths of your strength. A short move costs next to nothing.
+   * A long one costs more the further it goes, and depends on what you pull on, what you land on, how steep it is and the weather,
+   * so the rock itself says when to go big: long reaches are cheap on good holds and dear on poor ones.
+   */
+  cost(e) {
+    const L = this.L[e.k], O = this.L[e.k === 'LH' ? 'RH' : 'LH'], d = this.dirNow(), far = clamp((this.along(e.h, d) - Math.max(this.along(O.hold || O, d), this.along(L.hold || L, d)) - PLAIN) / 0.42); if (far <= 0) return 1.1;
+    const poor = (h) => clamp((1.34 - (h ? this.capFor(h) : 0.9)) / 0.7), feet = (this.on('LF') ? 0.5 : 0) + (this.on('RF') ? 0.5 : 0), steep = this.inChimney ? 0 : clamp(0.42 - this.W.lean * 0.05, 0, 0.7) + (this.sec.roof && Math.abs(e.h.v - this.sec.roof.v) < 0.7 ? 0.5 : 0);
+    return 1.1 + far * (4 + 5 * far + 30 * poor(O.hold) + 27 * poor(e.h) + 10 * steep + 9 * (1 - feet) + 18 * (this.sec.wx?.storm || 0));
+  }
+  /** Simple play: the two holds on offer. safe: the sensible next one. long: a good deal further, if there is one worth the name. */
+  lines() {
+    const d = this.dirNow(), at = Math.max(...['LH', 'RH'].map((k) => this.along(this.L[k].hold || this.L[k], d))), A = []; for (const e of this.options()) if (!e.h.foot) { e.s = this.score(e, null); e.adv = this.along(e.h, d) - at; A.push(e); }
+    const was = this.line || {}, same = (o) => o && A.find((e) => e.h === o.h && e.k === o.k), floor = mix(-1.4, -2.9, clamp(this.urge * 1.4 - 0.4)); let safe = null, long = null;
+    for (const e of A) if (e.ok && (!safe || e.s - Math.max(0, e.adv - PLAIN) * 0.7 > safe.q)) { safe = e; e.q = e.s - Math.max(0, e.adv - PLAIN) * 0.7; } if (safe && safe.s < floor) safe = null;
+    if (!safe && this.dull > 0.4) for (const e of A) if (!safe || e.s > safe.s) { safe = e; e.only = 1; } { const o = same(was.safe); if (o?.ok && safe && !safe.only) { o.q = o.s - Math.max(0, o.adv - PLAIN) * 0.7; if (o.q > safe.q - 0.4) safe = o; } }
+    if (safe && !safe.only) { const near = Math.max(0.12, safe.adv); for (const e of A) { if (e.adv < near + 0.18 || dist(e.h, safe.h) < APART || e.h.loose) continue; const O = this.L[e.k === 'LH' ? 'RH' : 'LH'], g = this.L[e.k].g, line = this.sec.traverse || e.h.chim ? 0 : Math.abs(e.h.u - this.W.spine(e.h.v)); e.w = Math.min(e.adv, 0.95) * 1.7 + Math.min(1.4, this.capFor(e.h)) * 0.5 - Math.max(0, g * (O.u - e.h.u) - 0.08) * 2.2 - line * 0.5 - (e.lunge ? 0.15 + e.res : 0) - e.barn * 1.2; if (was.long && was.long.h === e.h && was.long.k === e.k) e.w += 0.3; if (e.w > 0.35 && (!long || e.w > long.w)) long = e; } }
+    for (const e of [safe, long]) if (e) { e.cost = e.only ? Math.min(6, this.cost(e)) : this.cost(e); if (e.tip === undefined) e.tip = this.tip(e); } return { safe, long };
+  }
+  /** is there enough left in the arms for this one? */
+  can(e) { return this.strength * 100 >= e.cost + 3; }
   emit(type, x = {}) { this.ev.push({ type, ...x }); }
-  reset() { this.recent = []; this.lastHand = null; this.hint = null; this.dull = 0; this.save = 0;
+  reset() { this.recent = []; this.lastHand = null; this.hint = null; this.line = null; this.dull = 0; this.save = 0;
     const S = this.W, tr = this.sec.traverse, c = { u: tr ? this.sec.ledgeLine.from - 0.45 : S.spine(0), v: 0 };
     this.L = {}; for (const k of LIMBS) this.L[k] = { k, hand: k[1] === 'H', g: k[0] === 'L' ? -1 : 1, hold: null, u: c.u, v: 0, mv: null, set: 0.85, slip: 0, pump: 0, chalk: 1, load: 0, margin: 9 };
     this.hip = { u: c.u, v: this.d.leg * 0.93 }; this.hv = { u: 0, v: 0 }; this.lean = { x: 0, y: 0 }; this.flag = null; this.knee = null; this.resting = null; this.calm = 1; this.state = 'climb'; this.barn = 0; this.swing = 0; this.queue = []; this.press = null; this.footWait = 0; this.gust = 0; this.kneeT = 0; this.style = null; this.urge = 0;
@@ -68,7 +93,7 @@ export class Climb {
   look(k, h, flag = this.flag, knee = this.knee) {
     const L = this.L[k], map = this.holds(k); if (flag && flag !== k) delete map[flag]; const m2 = { ...map, [k]: h }, want = this.comfort(m2); want.u += this.lean.x * 0.10; want.v += this.lean.y * 0.10;
     const s = this.solve(m2, want, knee), barn = this.barnFor(map, s.p, flag, knee), hands = L.hand ? this.L[k === 'LH' ? 'RH' : 'LH'] : null; let lock = 0; if (hands && map[hands.k]) { const sh = s.p.v + this.d.torso; lock = clamp((sh - map[hands.k].v + this.d.arm * 0.15) / (this.d.arm * 0.9), 0, 1.3); if (knee) lock *= 0.5; }
-    const lunge = L.hand && s.res > 0.02 && s.res < 0.155 * this.H && h.cap > 0.95 && map.LF && map.RF && !!map[hands?.k]; const tall = 0.02 + Math.max(0, this.urge - 0.3) * 0.075 * this.H; const slack = L.hand ? tall : Math.max(tall, (this.base ?? 0) * 1.05); const ok = s.res <= slack; return { k, h, ok, lunge, res: s.res, hip: s.p, barn, lock, swing: barn > 0.045, off: barn > 0.17 };
+    const lunge = L.hand && s.res > 0.02 && s.res < (this.simple ? 0.165 : 0.155) * this.H && (h.cap > 0.95 || (this.simple && h.cap > 0.55)) && map.LF && map.RF && !!map[hands?.k]; const tall = 0.02 + Math.max(0, this.urge - 0.3) * 0.075 * this.H; const slack = L.hand ? tall : Math.max(tall, (this.base ?? 0) * 1.05); const ok = s.res <= slack; return { k, h, ok, lunge, res: s.res, hip: s.p, barn, lock, swing: barn > 0.045, off: barn > 0.17 };
   }
   capFor(h) { let c = h.cap; const s = this.small; if (h.kind === 'lock' || h.kind === 'tips') c *= 0.94 + 0.16 * s; else if (h.kind === 'thin') c *= 0.96 + 0.1 * s; else if (h.kind === 'fist' || h.kind === 'arm') c *= 1.04 - 0.09 * s; if (this.sec.wx?.storm > 0.5 && h.kind === 'smear') c *= 0.97; return c; }
 
@@ -100,14 +125,14 @@ export class Climb {
   setKnee(side) { if (this.state !== 'climb') return false; if (this.knee || !side) { this.knee = null; return true; } if (!this.kneeOk(side)) return false; this.endFlag(); this.knee = side; this.count('drop knee'); this.emit('knee', { side }); return true; }
   count(n) { this.stats.tech[n] = (this.stats.tech[n] || 0) + 1; }
   /** send a limb to a hold. held: the player is still pressing, so they can choose the moment to set it */
-  go(k, h, held = false) {
+  go(k, h, held = false, cost = null) {
     const L = this.L[k]; if (this.state !== 'climb' || L.mv || h.gone) return false; if (L.hand && this.L[k === 'LH' ? 'RH' : 'LH'].mv) return false; const e = this.look(k, h); if (!e.ok && !e.lunge) return false; if (this.resting && (L.hand || !this.simple)) this.rest(false); if (this.flag === k) this.flag = null;
-    const from = L.hold, D = dist(L, h), dur = (L.hand ? 0.24 : 0.20) + D * (L.hand ? 0.22 : 0.20) + (e.lunge ? 0.05 : 0); L.mv = { u0: L.u, v0: L.v, h, t: 0, dur, held, e, off: true, touch: 0 }; L.hold = null; L.slip = 0;
-    if (L.hand) { this.lastHand = k; if (from) { this.recent.push(from); if (this.recent.length > 7) this.recent.shift(); } const O = this.L[k === 'LH' ? 'RH' : 'LH']; O.pump = Math.min(100, O.pump + (0.35 + e.lock * 1.5 + (e.lunge ? 3.2 : 0) + e.barn * 9) * this.effort()); this.stats.moves++; if (e.swing) { this.swing = Math.min(1.2, this.swing + e.barn * 5); this.calm = clamp(this.calm - e.barn * 0.9); this.emit('swing', { by: e.barn, off: e.off }); } }
+    const from = L.hold, D = dist(L, h), dur = (L.hand ? 0.24 : 0.20) + D * (L.hand ? 0.22 : 0.20) + (e.lunge ? 0.05 : 0) + (this.simple && L.hand && !(this.line?.long?.h === h) ? 0.03 : 0); L.mv = { u0: L.u, v0: L.v, h, t: 0, dur, held, e, off: true, touch: 0 }; L.hold = null; L.slip = 0;
+    if (L.hand) { this.lastHand = k; if (from) { this.recent.push(from); if (this.recent.length > 7) this.recent.shift(); } const O = this.L[k === 'LH' ? 'RH' : 'LH']; if (this.simple) { const p = cost ?? this.cost(e); if (p > 5) this.stats.big++; for (const q of [L, O]) q.pump = Math.min(100, q.pump + p); } else O.pump = Math.min(100, O.pump + (0.35 + e.lock * 1.5 + (e.lunge ? 3.2 : 0) + e.barn * 9) * this.effort()); this.stats.moves++; if (e.swing) { this.swing = Math.min(1.2, this.swing + e.barn * 5); this.calm = clamp(this.calm - e.barn * 0.9); this.emit('swing', { by: e.barn, off: e.off }); } }
     this.emit('go', { k, h, lunge: e.lunge, dur }); return true;
   }
   release(k) { const L = this.L[k]; if (L?.mv) L.mv.held = false; }
-  effort() { return this.simple ? 0.92 * (this.tire || 1) : (1 + 0.55 * (1 - this.calm)) * (this.easy ? 0.6 : 1); }
+  effort() { return this.simple ? HANG * (this.tire || 1) : (1 + 0.55 * (1 - this.calm)) * (this.easy ? 0.6 : 1); }
   /** what is left in the arms, 0 to 1 */
   get strength() { return 1 - Math.max(this.L.LH.pump, this.L.RH.pump) / 100; }
   rest(on) { if (on && this.state === 'climb') { if (this.resting || this.L.LH.mv || this.L.RH.mv) return; if (this.flag) this.endFlag(); this.resting = { t: 0, k: this.L.LH.pump > this.L.RH.pump ? 'LH' : 'RH', sw: 0 }; const o = this.resting.k === 'LH' ? 'RH' : 'LH'; if (!this.on(o) && !this.standing()) this.resting = null; else { this.stats.rests++; this.emit('rest', { k: this.resting.k }); } } else if (!on && this.resting) { this.resting = null; this.emit('restEnd'); } }
@@ -122,16 +147,16 @@ export class Climb {
     this.t += dt; this.save = Math.max(0, (this.save || 0) - dt); if (this.state !== 'climb') return; const S = this.L; for (const k of LIMBS) { const L = S[k], m = L.mv; if (!m) continue; m.t += dt; const f = clamp(m.t / m.dur), e = f * f * (3 - 2 * f); L.u = mix(m.u0, m.h.u, e); L.v = mix(m.v0, m.h.v, e); if (f >= 1) { m.touch += dt; if (!m.held || m.touch > 0.62 || !L.hand) this.land(k, m); } }
     this.settle(); const kx = 42, cx = 11.5; this.hv.u += ((this.target.u - this.hip.u) * kx - this.hv.u * cx) * dt; this.hv.v += ((this.target.v - this.hip.v) * kx - this.hv.v * cx) * dt; this.hip.u += this.hv.u * dt; this.hip.v += this.hv.v * dt; this.swing = Math.max(0, this.swing - dt * 1.1); this.kneeT += ((this.knee ? (this.knee === 'L' ? -1 : 1) : 0) - this.kneeT) * Math.min(1, dt * 7);
     this.loads(dt); if (this.state !== 'climb') return; if (this.guided) this.autoFeet(dt); if (this.resting) this.doRest(dt);
-    this.think = (this.think ?? 0) - dt; if (this.think <= 0) { this.think = 0.22; if (!this.resting && !S.LH.mv && !S.RH.mv) { this.hint = this.suggest(); this.dull = !this.hint || this.hint.s < -0.45 ? (this.dull || 0) + 0.22 : 0; if (this.dull > 0.3 && this.dull < 6) this.urge = 1; } }
+    this.think = (this.think ?? 0) - dt; if (this.think <= 0) { this.think = 0.22; if (!this.resting && !S.LH.mv && !S.RH.mv) { if (this.simple) { this.line = this.lines(); this.hint = this.line.safe; if (this.hint) this.hint.s = this.score(this.hint, null); } else this.hint = this.suggest(); this.dull = !this.hint || this.hint.s < -0.45 ? (this.dull || 0) + 0.22 : 0; if (this.dull > 0.3 && this.dull < 6) this.urge = 1; } }
     const p = this.progress(); if (p > this.high + 0.02) this.high = p; this.finish();
   }
   land(k, m) {
     const L = this.L[k], h = m.h; L.mv = null; L.hold = h; L.u = h.u; L.v = h.v; L.slip = 0; L.chalk = Math.max(0, L.chalk - (L.hand ? 0.028 : 0)); let set = 0.80, tag = '';
-    if (L.hand) { const t = m.touch; if (t > 0.05) { const q = Math.exp(-(((t - 0.20) / 0.13) ** 2)); set = 0.74 + 0.26 * q; if (q > 0.62) { set = 1; tag = 'solid'; this.stats.solid++; this.calm = clamp(this.calm + 0.03); } else if (t >= 0.55) { set = 0.97; tag = 'over'; L.pump = Math.min(100, L.pump + 1.6); } } if (this.simple) { set = 0.95; tag = ''; L.pump = Math.min(100, L.pump + 1.5); }
-      if (m.e.lunge) { const good = this.simple || tag === 'solid' || h.cap > 1.3 || (this.easy && true) || Math.random() < 0.62 + 0.3 * this.calm; this.count('deadpoint'); if (!good) { L.hold = null; L.slip = 0; this.swing = 1; this.calm = clamp(this.calm - 0.16); this.stats.slips++; this.save = 1.7; this.emit('miss', { k, h }); return; } }
+    if (L.hand) { const t = m.touch; if (t > 0.05) { const q = Math.exp(-(((t - 0.20) / 0.13) ** 2)); set = 0.74 + 0.26 * q; if (q > 0.62) { set = 1; tag = 'solid'; this.stats.solid++; this.calm = clamp(this.calm + 0.03); } else if (t >= 0.55) { set = 0.97; tag = 'over'; L.pump = Math.min(100, L.pump + 1.6); } } if (this.simple) { set = 0.95; tag = ''; this.think = 0; }
+      if (m.e.lunge) { const good = this.simple || tag === 'solid' || h.cap > 1.3 || (this.easy && true) || this.R() < 0.62 + 0.3 * this.calm; this.count('deadpoint'); if (!good) { L.hold = null; L.slip = 0; this.swing = 1; this.calm = clamp(this.calm - 0.16); this.stats.slips++; this.save = 1.7; this.emit('miss', { k, h }); return; } }
       if (m.e.lunge) { const map = this.holds(); for (const f of ['LF', 'RF']) { const x = this.L[f]; if (!x.hold) continue; const r = this.solve(map, this.comfort(map), null); if (r.res > 0.03) { x.hold = null; delete map[f]; this.swing = 0.7; this.emit('cut', { k: f }); } } this.footWait = 0.35; }
       this.count(KIND[h.kind].name); if (h.kind === 'lay') this.style = 'lay'; else if (KIND[h.kind].jam) this.style = 'jam'; if (this.flag && !this.resting) { this.flagUsed = 1; this.endFlag(); } if (this.knee) this.knee = null; } else { set = m.held ? 0.95 : this.guided ? 0.9 : 0.96; if (['heel', 'smear', 'stem', 'fjam', 'push', 'toe'].includes(h.kind)) this.count(KIND[h.kind].name); }
-    L.set = set; this.emit('land', { k, h, tag, set }); if (h.loose) { L.creak = 0.9 + Math.random() * 0.8; this.emit('creak', { k, h }); } this.footWait = Math.min(this.footWait, 0.06);
+    L.set = set; this.emit('land', { k, h, tag, set }); if (h.loose) { L.creak = 0.9 + this.R() * 0.8; this.emit('creak', { k, h }); } this.footWait = Math.min(this.footWait, 0.06);
   }
   loads(dt) {
     const S = this.L, lean = this.W.lean, hx = this.hip, com = { u: hx.u, v: hx.v + 0.04 * this.H }; const roof = this.sec.roof && hx.v + 0.5 > this.sec.roof.v - 0.7 && hx.v < this.sec.roof.v + 0.25 ? 0.16 : 0; const need = clamp(0.36 - 0.0115 * lean, 0.05, 0.8) + roof; let fe = 0; const gust = this.gust; const stand = this.standing(), ch = this.inChimney;
@@ -152,7 +177,7 @@ export class Climb {
   skate(k) { const L = this.L[k]; if (!L.hold) return; L.hold = null; L.slip = 0; L.slipped = 1; this.stats.slips++; this.calm = clamp(this.calm - 0.10); this.emit('skate', { k }); this.footWait = 0.25; }
   fall(why) { if (this.state !== 'climb') return; this.state = 'fall'; this.why = why; this.stats.falls++; this.resting = null; this.flag = null; this.knee = null; this.emit('fall', { why, at: this.progress() }); }
   doRest(dt) {
-    const r = this.resting, L = this.L[r.k], o = this.L[r.k === 'LH' ? 'RH' : 'LH'], q = this.restQ(); r.t += dt; r.sw += dt; r.q = q; if (this.simple) { for (const x of [L, o]) x.pump = Math.max(0, x.pump - dt * 21); this.calm = 1; if (r.sw > 1.5 && o.pump > 4) { r.sw = 0; r.k = o.k; this.emit('swap', { k: r.k }); } if (this.strength > 0.995 && !this.linger) this.rest(false); return; } L.pump = Math.max(this.standing() || this.inChimney ? 0 : 6, L.pump - dt * (2.2 + 9.5 * q)); if (this.standing() || this.inChimney) o.pump = Math.max(0, o.pump - dt * 6.5); L.chalk = Math.min(1, L.chalk + dt * 0.5); this.calm = clamp(this.calm + dt * (0.05 + 0.09 * q));
+    const r = this.resting, L = this.L[r.k], o = this.L[r.k === 'LH' ? 'RH' : 'LH'], q = this.restQ(); r.t += dt; r.sw += dt; r.q = q; if (this.simple) { for (const x of [L, o]) x.pump = Math.max(0, x.pump - dt * SHAKE); this.calm = 1; if (r.sw > 1.5 && o.pump > 4) { r.sw = 0; r.k = o.k; this.emit('swap', { k: r.k }); } if (this.strength > 0.995 && !this.linger) this.rest(false); return; } L.pump = Math.max(this.standing() || this.inChimney ? 0 : 6, L.pump - dt * (2.2 + 9.5 * q)); if (this.standing() || this.inChimney) o.pump = Math.max(0, o.pump - dt * 6.5); L.chalk = Math.min(1, L.chalk + dt * 0.5); this.calm = clamp(this.calm + dt * (0.05 + 0.09 * q));
     if (r.sw > 2.1 && (o.pump > L.pump + 1 || L.pump < 7) && o.pump > 3) { r.sw = 0; r.k = o.k; if (L.hold && !L.mv) { L.set = Math.max(L.set, 0.9); } this.emit('swap', { k: r.k }); } if (L.pump <= 7 && this.calm > 0.97 && (o.pump <= 8 || (r.t > 7 && o.pump < 20))) this.rest(false);
   }
   /** feet follow the hands: whichever leg is stretched or bunched finds a better foothold */

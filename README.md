@@ -14,6 +14,15 @@ A free solo climbing game on the real Northwest Face of Half Dome, Yosemite. Pic
 | Move a foot | Shift + Space | Tap a foothold in a chimney |
 | Look around | Drag, or V | Drag on the right |
 
+## Two ways up
+
+In simple play two holds glow at a time, and you tap one. A blue ring is a small step: slow and safe. Arrows in a hot ring are a big reach: it saves a move and takes strength, a little when the ring is gold, a lot when it is red. The striped part of the strength bar shows how much before you tap. `Space` takes the small step, `W` or the up arrow the big reach.
+
+- `Climb.lines()` in `src/game/climb.js` picks the two, and `Climb.cost()` prices them: how far, what you pull on, what you land on, how steep it is, and the weather. Big reaches are cheap on good holds and dear on poor ones, so neither is always the better one. With the ledge in sight, whatever strength is left may as well go.
+- The marks lean apart when their holds are closer than a thumb (`Game.spots()`).
+- A part always has the same holds, prices, loose rocks and wind, and every hand move goes through `Climb.go()`, so a run can be repeated and written down.
+- The clock at the ledge keeps your best time for each part, in the browser (`nf.best`).
+
 ## Two climbs
 
 The switch on the title picks Half Dome or Taipei 101 (`?climb=taipei` in a link). Each keeps its own save. The tower has nine stretches from the street to the tip of the spire, from morning to night, with fireworks at the top on any day of the year.

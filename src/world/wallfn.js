@@ -117,6 +117,8 @@ export class WallShape {
       }
     }
     this.fillGaps(edge);
+    // in the open books, a small edge halfway between two finger locks: a short step now, and something further to stretch for
+    s.zones.forEach((z, i) => { if (z.style !== 'stem') return; const L = this.holds.filter((h) => KIND[h.kind].jam && !h.extra && h.v > (i ? s.zones[i - 1].to : 0) && h.v < z.to); for (let k = 0; k < L.length - 1; k++) if (L[k + 1].v - L[k].v > 0.34) edge(L[k].u + (k % 2 ? 0.13 : -0.13), (L[k].v + L[k + 1].v) / 2, { w: 0.12, d: 0.028, cap: 0.92, extra: 1 }); });
   }
   /** no stretch may hold a blank longer than an arm can span */
   fillGaps(edge) { const c = this.sec.chimney, L = this.holds.filter((h) => !h.foot && (!c || h.v < c.v0 || h.v > c.v1)).sort((a, b) => a.v - b.v); for (let i = 1; i < L.length; i++) { const a = L[i - 1], b = L[i], g = b.v - a.v; if (g > 0.56 && !b.chim && !a.chim && !(c && b.v > c.v1 - 1 && a.v < c.v0 + 1)) edge(this.spine(a.v + g / 2) + (i % 2 ? 0.14 : -0.14), a.v + g / 2, { cap: 1 }); } }

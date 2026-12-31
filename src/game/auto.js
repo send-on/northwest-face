@@ -17,7 +17,7 @@ export class Auto {
   constructor(g) { this.g = g; this.on = false; this.fast = false; this.wait = 1; this.used = false; this.rel = { a: 0, e: 0, d: 2, l: V(), f: 52 }; this.a = this.b = null; this.v = V(); this.w = V(); this.look = V(); document.addEventListener('visibilitychange', () => { if (!document.hidden && this.on) this.awake(true); }); }
   get speed() { return this.on && this.fast ? 2 : 1; }
   /** from here on the climber climbs alone */
-  start() { if (this.on) return; const g = this.g; this.on = this.used = true; this.wait = r(0.7, 1.3); this.stuck = this.tries = 0; this.low = r(0.36, 0.55); this.run = 0; this.shot = null; this.a = null; g.held = g.plan = g.want = null; g.aimT = 0; this.sync(); this.awake(true); if (g.st === 'climb') { g.ui.coach(['Sit back. Tap anywhere to take over', 'Sit back. Click anywhere to take over'], 4); if (g.c.flag) g.c.setFlag(null); for (const k of ['LH', 'RH', 'LF', 'RF']) g.c.release(k); } }
+  start() { if (this.on) return; const g = this.g; this.on = this.used = true; this.wait = r(0.7, 1.3); this.stuck = this.tries = 0; this.sel = undefined; this.low = r(0.36, 0.55); this.run = 0; this.shot = null; this.a = null; g.held = g.plan = g.want = null; g.aimT = 0; this.sync(); this.awake(true); if (g.st === 'climb') { g.ui.coach(['Sit back. Tap anywhere to take over', 'Sit back. Click anywhere to take over'], 4); if (g.c.flag) g.c.setFlag(null); for (const k of ['LH', 'RH', 'LF', 'RF']) g.c.release(k); } }
   /** and from here on it is yours, exactly where they are */
   stop() { if (!this.on) return; const g = this.g; this.on = this.fast = false; this.back = 1.8; if (g.hero) g.hero.lookAt = null; if (g.c) { g.c.linger = false; if (g.c.resting && g.c.strength > 0.9) g.c.rest(false); } g.idle = 0; g.plan = g.want = null; this.sync(); this.awake(false); if (g.st === 'climb' && !g.paused) { g.ui.coach(g.simple ? ['Your turn. Tap the glowing hold', 'Your turn. Click the glowing hold, or press <kbd>Space</kbd>'] : ['Your turn. Tap a ringed hold, or press <b>Reach</b>', 'Your turn. Press <kbd>Space</kbd> to reach for the ringed hold'], 3.5); g.tk = null; } }
   sync() { const g = this.g; g.ui.mode(g.simple); g.ui.auto(this.on, this.fast); g.ui.finger(null); g.ui.coach(null); g.ui.target(null); if (g.c) Object.assign(g.c, g.rules()); g.press = false; }
@@ -28,6 +28,11 @@ export class Auto {
   enter() { const g = this.g; this.wait = r(0.5, 1); this.stuck = 0; this.first = true; this.run = 0; this.glance = 0; this.a = null; if (g.hero) g.hero.lookAt = null; }
   /** how long to hang there before the next move: quick little runs, breaths, and a longer look before anything hard */
   pace(t) { if (this.run > 0) { this.run--; return r(0.06, 0.3); } const q = Math.random(), hard = t && (t.lunge || t.tip || t.h.cap < 0.8); if (hard) return r(0.7, 1.7); if (q < 0.34) { this.run = 1 + ((Math.random() * 4) | 0); return r(0.3, 0.7); } if (q < 0.84) return r(0.35, 1); return r(1.1, 2.4); }
+  /**
+   * Big reach or small step? Cheap ones on good holds, yes. Dear ones only with fresh arms, now and then. And with the ledge in sight
+   * everything that is left may go, because the arms get their rest up there anyway.
+   */
+  pick(big, t) { const g = this.g, c = g.c, S = c.strength * 100; if (!big || !c.can(big)) return t; const left = c.total - c.progress(); if (left * 26 < S && left > 0.5) return big; if (S - big.cost < 22) return t; return Math.random() < (big.cost < 12 ? 0.86 : big.cost < 20 ? 0.45 : S > 75 ? 0.18 : 0) ? big : t; }
   breath(sec) { const g = this.g, c = g.c; g.plan = g.want = null; c.rest(true); if (!c.resting) return false; c.linger = true; this.until = sec; return true; }
   drive(dt) {
     const g = this.g, c = g.c, S = c.strength, h = g.hero; c.tire = 1; if (this.glance > 0 && (this.glance -= dt) <= 0) h.lookAt = null;
@@ -35,10 +40,10 @@ export class Auto {
     if (c.resting) { if (c.resting.t > this.until && S > 0.93) { c.linger = false; c.rest(false); this.wait = r(0.35, 0.9); } g.markN = 99; return; }
     if (g.markN >= 8 && S > 0.3) { const m = c.mark(); if (m) { g.mark = m; g.markN = 0; } }
     if (this.first) { this.first = false; if (this.breath(r(2.4, 3.6))) return; }
-    if (this.was) { this.was = false; this.wait = this.pace(g.held); if (this.wait > 1.5 && Math.random() < 0.55) { this.glance = this.wait; const s = g.S[g.sec].side; h.lookAt = this.look.copy(h.rig.hips).add(this.w.set(s * r(3, 9), r(-4, 1.5), r(4, 9))); } }
+    if (this.was) { this.was = false; this.sel = undefined; this.wait = this.pace(g.held); if (this.wait > 1.5 && Math.random() < 0.55) { this.glance = this.wait; const s = g.S[g.sec].side; h.lookAt = this.look.copy(h.rig.hips).add(this.w.set(s * r(3, 9), r(-4, 1.5), r(4, 9))); } }
     // rest early on a good stance, and always before the arms are empty
     if (this.wait < 0.25 && S < 0.8 && (S < 0.27 || (S < this.low && c.restQ() > 0.3))) { this.low = r(0.36, 0.58); if (this.breath(r(3.4, 6.5))) return; } else if (this.wait < 0.2 && S < 0.75 && Math.random() < dt * 0.25) { if (this.breath(r(1.7, 2.6))) return; }
-    if ((this.wait -= dt) > 0) return; const t = g.held; if (t && g.reach(t)) { this.stuck = 0; return; }
+    if ((this.wait -= dt) > 0) return; if (this.sel === undefined || (this.sel && !g.big)) this.sel = this.pick(g.big, g.held) === g.big && !!g.big; const t = this.sel ? g.big : g.held; if (t && g.reach(t)) { this.stuck = 0; return; }
     // nothing in reach: the feet step up by themselves; after a while take any hand there is, and as a last resort start again from the last rest
     this.stuck += dt; c.urge = 1; if (this.stuck > 4 && ((this.stuck * 4) | 0) !== (((this.stuck - dt) * 4) | 0)) { const L = c.options().filter((o) => !o.h.foot).sort((a, b) => c.score(b, null) - c.score(a, null)); for (const o of L) if (c.go(o.k, o.h)) return; }
     if (this.stuck > 12) { this.stuck = 0; if (++this.tries > 2) { this.tries = 0; g.next(true); } else g.fadeOut(0.4).then(() => { if (this.on && g.st === 'climb') g.retry(this.tries > 1 ? null : g.mark); }); }
