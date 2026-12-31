@@ -13,6 +13,7 @@ export const U = {
   uSh0: { value: null }, uSh1: { value: null }, uSh2: { value: null }, uRockA: { value: null }, uRockB: { value: null }, uRockC: { value: null }, uRockD: { value: null },
   uLs: { value: null }, uLm: { value: new THREE.Matrix4() }, uLocal: { value: 0 }, // the sun's shadow map, for dust and air
   uRelief: { value: 0 }, uPool: { value: 0.06 },
+  uCity: { value: 0 }, uLit: { value: 0 }, uTowCol: { value: v3(1, 0.7, 0.3) }, // 1 in Taipei; how many lights are on; the colour the tower wears tonight
 };
 
 /** Survey squares around Half Dome: centre x, centre z, size in metres. */
@@ -20,7 +21,7 @@ export const LEVELS = [[80, 60, 2560], [0, 0, 10240], [0, 0, 30720], [0, 0, 9216
 
 export const COMMON = /* glsl */`
 precision highp float; precision highp sampler3D; precision highp sampler2D;
-uniform float uTime,uCover,uStorm,uHaze,uMist,uNight,uWet,uFlash,uCloudMix; uniform vec3 uCam,uSunDir,uSunCol,uSunTrue,uSunHigh,uAmb,uHorizon; uniform vec2 uCloudOff; uniform mat4 uViewInv;
+uniform float uTime,uCover,uStorm,uHaze,uMist,uNight,uWet,uFlash,uCloudMix; uniform vec3 uCam,uSunDir,uSunCol,uSunTrue,uSunHigh,uAmb,uHorizon; uniform vec2 uCloudOff; uniform mat4 uViewInv; uniform float uCity,uLit; uniform vec3 uTowCol;
 uniform sampler2D uSky,uClouds,uCloudsB,uSh0,uSh1,uSh2; uniform sampler3D uVol;
 #ifndef PI
 #define PI 3.14159265
@@ -49,8 +50,11 @@ vec3 skyCol(vec3 d){ return textureLod(uSky,skyUV(d),0.).rgb; }
 float hg(float c,float g){ float g2=g*g; return (1.-g2)/(4.*PI*pow(1.+g2-2.*g*c,1.5)); }
 float cloudShade(vec3 p){ vec3 q=p+uSunDir*(1900.-p.y)/max(uSunDir.y,.12); float n=texture(uVol,vec3((q.xz+uCloudOff)/9000.,.35).xzy).r; n=smoothstep(1.02-uCover*.78,1.14-uCover*.55,n+.18); return 1.-n*.78; }
 float shLevel(sampler2D m,vec2 c,float s,vec3 p,out float w){ vec2 u=(p.xz-c)/s+.5; vec2 e=min(u,1.-u); w=smoothstep(0.,.04,min(e.x,e.y)); return texture(m,u).r; }
-/** 1 where the sun clears the mountains, 0 where the land shades it */
-float landShade(vec3 p){ float w0,w1,w2; float a=shLevel(uSh0,vec2(80.,60.),2560.,p,w0),b=shLevel(uSh1,vec2(0.),10240.,p,w1),c=shLevel(uSh2,vec2(0.),30720.,p,w2);
+/** the shadow of the great tower, worked out from its outline */
+float towerShade(vec3 p){ vec2 s=uSunDir.xz,c=vec2(0.,-26.)-p.xz; float m=max(dot(s,s),1e-4),t=dot(c,s)/m; if(t<=0.) return 1.; float h=p.y+t*uSunDir.y,w=h<113.?mix(32.,22.5,saturate(h/113.)):h<390.?24.:h<449.?12.:h<508.?2.:0.; if(w<=0.||t*sqrt(m)<w*1.5) return 1.; float e=1.5+t*.004; return smoothstep(w-e,w+e,length(c-s*t)); }
+/** 1 where the sun clears the mountains, 0 where the land shades it; in the city the buildings do the shading */
+float landShade(vec3 p){ float w0,w1,w2; if(uCity>.5){ float a=shLevel(uSh0,vec2(0.),2560.,p,w0),b=shLevel(uSh1,vec2(0.),10240.,p,w1); float v=mix(1.,smoothstep(-4.,9.,p.y-b+1.),w1); return mix(v,smoothstep(-1.6,2.4,p.y-a+.4),w0)*towerShade(p); }
+  float a=shLevel(uSh0,vec2(80.,60.),2560.,p,w0),b=shLevel(uSh1,vec2(0.),10240.,p,w1),c=shLevel(uSh2,vec2(0.),30720.,p,w2);
   float v=mix(1.,smoothstep(-12.,24.,p.y-c+6.),w2); v=mix(v,smoothstep(-14.,18.,p.y-b+5.),w1); return mix(v,smoothstep(-9.,9.,p.y-a+3.),w0); }
 float sunVis(vec3 p){ return landShade(p)*cloudShade(p); }
 const vec3 BR=vec3(5.8,13.5,33.1)*1.5e-6;

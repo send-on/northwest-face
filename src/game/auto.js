@@ -48,7 +48,7 @@ export class Auto {
   /** would the rock hide the climber from there? */
   clear(p) { const g = this.g, s = g.S[g.sec], h = g.hero.rig.hips, W = g.W; for (let i = 1; i < 7; i++) { const t = i / 8, x = mix(p.x, h.x, t), y = mix(p.y, h.y + 0.3, t), z = mix(p.z, h.z + 0.12, t); if (W.z(x - s.x, y - s.y) > z) return false; } return true; }
   put(S, o) { const g = this.g, s = g.S[g.sec], H = g.who.H / 1.7, por = innerWidth / innerHeight < 0.8 ? 1.14 : 1, sd = s.side; o.l.set(S.l[0] * sd, S.l[1], S.l[2]).multiplyScalar(H); const x = S.p[0] * sd * H * por - o.l.x, y = S.p[1] * H * por - o.l.y, z = S.p[2] * H * por - o.l.z; o.d = Math.hypot(x, y, z); o.a = Math.atan2(x, z); o.e = Math.asin(y / o.d); o.f = S.v ? S.v + (por > 1 ? 8 : 0) : g.baseFov(); return o; }
-  at(o, p) { const c = Math.cos(o.e); return p.set(Math.sin(o.a) * c * o.d, Math.sin(o.e) * o.d, Math.cos(o.a) * c * o.d).add(o.l).add(this.g.hero.rig.hips); }
+  at(o, p) { const c = Math.cos(o.e); p.set(Math.sin(o.a) * c * o.d, Math.sin(o.e) * o.d, Math.cos(o.a) * c * o.d).add(o.l).add(this.g.hero.rig.hips); if (p.y < this.g.floor) p.y = this.g.floor; return p; }
   choose() {
     const g = this.g, s = g.S[g.sec], c = g.c, near = c.progress() > c.total - 2.4, last = this.shot, o = { a: 0, e: 0, d: 1, l: V(), f: 50 }; let L;
     if (near || g.st === 'topping') L = ['crest']; else if (c.inChimney || (g.hero.chim || 0) > 0.3) L = ['front', 'deep', 'hall', 'low'].filter((k) => k !== last); else L = Object.keys(SHOTS).filter((k) => SHOTS[k].w && k !== last && !(SHOTS[k].far && SHOTS[last]?.far) && !(s.traverse && k === 'low') && !(c.hip.v < 3 && g.sec === 0 && ['low', 'feet'].includes(k)));

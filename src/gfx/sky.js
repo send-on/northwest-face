@@ -70,8 +70,8 @@ export class Sky {
       glslVersion: THREE.GLSL3, side: THREE.BackSide, uniforms: { ...U, ...this.envU },
       vertexShader: 'out vec3 vD; void main(){ vD=position; gl_Position=projectionMatrix*viewMatrix*vec4(position*10.,1.); }',
       fragmentShader: `${COMMON}\nin vec3 vD; layout(location=0) out vec4 o; uniform float uWallVis;\n${DOME}
-        void main(){ vec3 d=normalize(vD); vec3 c=min(dome(vec3(d.x,abs(d.y),d.z),false),vec3(9.)); vec3 land=vec3(.17,.165,.13)*(uAmb*.8+uSunCol*max(uSunDir.y,.05)*.45*(1.-uCover*.4)); land=mix(land,skyCol(normalize(vec3(d.x,.06,d.z)))*.8,.35*exp(-max(-d.y,0.)*3.)); c=mix(land,c,smoothstep(-.04,.05,d.y));
-        vec3 rock=vec3(.33,.31,.28)*(uAmb*.6+uSunCol*max(uSunDir.z,0.)*.5*uWallVis); c=mix(c,rock,smoothstep(-.12,-.3,d.z)*uWallVis); o=vec4(c,1.); }`,
+        void main(){ vec3 d=normalize(vD); vec3 c=min(dome(vec3(d.x,abs(d.y),d.z),false),vec3(9.)); vec3 land=vec3(.17,.165,.13)*(uAmb*.8+uSunCol*max(uSunDir.y,.05)*.45*(1.-uCover*.4)); if(uCity>.5) land=vec3(.150,.150,.150)*(uAmb*.75+uSunCol*max(uSunDir.y,.05)*.42)+vec3(1.,.66,.38)*.16*uLit; land=mix(land,skyCol(normalize(vec3(d.x,.06,d.z)))*.8,.35*exp(-max(-d.y,0.)*3.)); c=mix(land,c,smoothstep(-.04,.05,d.y));
+        vec3 rock=vec3(.33,.31,.28)*(uAmb*.6+uSunCol*max(uSunDir.z,0.)*.5*uWallVis); if(uCity>.5) rock=vec3(.10,.17,.155)*(uAmb*.7+uSunCol*max(uSunDir.z,0.)*.35)+uTowCol*.05*uLit; c=mix(c,rock,smoothstep(-.12,-.3,d.z)*uWallVis); o=vec4(c,1.); }`,
     })));
   }
   renderLut() { draw(this.r, this.mLut, this.lut); }

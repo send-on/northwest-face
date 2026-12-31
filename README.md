@@ -14,6 +14,14 @@ A free solo climbing game on the real Northwest Face of Half Dome, Yosemite. Pic
 | Move a foot | Shift + Space | Tap a foothold in a chimney |
 | Look around | Drag, or V | Drag on the right |
 
+## Two climbs
+
+The switch on the title picks Half Dome or Taipei 101 (`?climb=taipei` in a link). Each keeps its own save. The tower has nine stretches from the street to the tip of the spire, from morning to night, with fireworks at the top on any day of the year.
+
+- `src/world/sections.js` holds both routes (`DOME`, `TOWER`); `src/world/tower.js` is the tower's shape, its holds and its mesh, in the real building's heights.
+- `src/world/city.js` builds the streets, some twenty thousand buildings, trees and traffic. The street plan is made up; only the hills are real, from `tools/taipei.py` (Terrain Tiles on AWS), packed into `public/world/taipei.bin`.
+- `src/gfx/tower.js` is the glass and metal, by day and lit from below in the colour of the weekday. Taipei is built the first time somebody goes there, so it costs Half Dome nothing.
+
 ## Auto play
 
 The button on the title and under the pause button hands the climb to the game (`src/game/auto.js`): it takes the same holds you would be shown, at a climber's pace, and films itself. A tap, the button or any climbing key gives it back on the spot. What it climbs is never saved and never counts as yours.

@@ -91,8 +91,9 @@ export class LandShade {
   constructor(r, terrain, size) {
     this.r = r; this.maps = [0, 1, 2].map(() => rt(size, size, { format: THREE.RedFormat })); this.t = terrain; this.dir = new THREE.Vector3(); this.k = 0;
     this.m = pass(`uniform sampler2D uH; uniform vec3 uDir; uniform float uSize; void main(){ vec2 d=normalize(uDir.xz)/uSize; float tn=uDir.y/length(uDir.xz); float m=-2e3,t=uSize/1024.*1.5; float g=1.085; float st=uSize/1024.*1.2; for(int i=0;i<64;i++){ vec2 u=vUv+d*t; if(u.x<0.||u.y<0.||u.x>1.||u.y>1.) break; m=max(m,texelFetch(uH,ivec2(u*1024.),0).r-t*tn); t+=st; st*=g; if(t*tn>2200.) break; } o=vec4(m,0.,0.,1.); }`, { uH: { value: null }, uDir: { value: this.dir }, uSize: { value: 1 } });
-    U.uSh0.value = this.maps[0].texture; U.uSh1.value = this.maps[1].texture; U.uSh2.value = this.maps[2].texture;
+    this.bind();
   }
+  bind() { U.uSh0.value = this.maps[0].texture; U.uSh1.value = this.maps[1].texture; U.uSh2.value = this.maps[2].texture; }
   update(all) {
     if (!all && this.k === 0 && this.dir.dot(U.uSunDir.value) > 0.99999) return; if (this.k === 0) { this.dir.copy(U.uSunDir.value); this.dir.y = Math.max(0.02, this.dir.y); if (Math.hypot(this.dir.x, this.dir.z) < 1e-3) this.dir.x = 1e-3; }
     do { this.m.uniforms.uH.value = this.t.levels[this.k].m.material.uniforms.uH.value; this.m.uniforms.uSize.value = LEVELS[this.k][2]; draw(this.r, this.m, this.maps[this.k]); this.k = (this.k + 1) % 3; } while (all && this.k);

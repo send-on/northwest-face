@@ -2,7 +2,8 @@ import { world } from '../fresh.js';
 import * as THREE from 'three';
 import { U, pass, draw, nap, looks } from './common.js';
 import { Sky } from './sky.js';
-import { Daylight } from './daylight.js';
+import { Daylight, goTo, tonight } from './daylight.js';
+import { City } from '../world/city.js';
 import { Pipeline } from './pipeline.js';
 import { paintRock } from './rock.js';
 import { Painter } from './paint.js';
@@ -29,6 +30,11 @@ export class Engine {
     r.outputColorSpace = THREE.LinearSRGBColorSpace; r.toneMapping = THREE.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.shadowMap.autoUpdate = false; r.info.autoReset = false; r.debug.checkShaderErrors = !!globalThis.__SHADERS || location.search.includes('debug');
     this.q = chooseQuality(r.getContext()); this.dress(); this.gov = new Governor(); this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(50, 1, 0.12, 90000); this.time = 0; this.day = new Daylight(); this.wind = new THREE.Vector2(7, 3); this.focus = new THREE.Vector3(); this.wallVis = 1; this.frameN = 0; this.painter = new Painter(this);
   }
+  /** Another place under the same sky. Taipei is built the first time somebody goes there. */
+  async travel(id, step) {
+    const city = id === 'tower'; if (city && !this.city) { const c = new City(this.r, this.q); await c.load(this.q.aniso, step); c.group.visible = false; this.scene.add(c.group); this.city = c; U.uTowCol.value.set(...tonight()); this.dress(); }
+    this.inCity = city; goTo(id); this.day.update(0); for (const o of [this.terrain.group, this.faceMesh, this.forest, this.talus]) o.visible = !city; if (this.city) this.city.group.visible = city; if (city) this.city.bind(); else this.land.bind(); this.shade = city ? this.city : this.land; this.shade.k = 0; this.shade.update(true); this.snap = true;
+  }
   /** Realistic or hand-painted: the same world in other colours, changed between two frames. */
   setLook(painted) { if (painted === this.painter.on) return; this.painter.set(painted); this.pipe.painted = painted; this.pipe.snap = 3; if (!painted) this.jump(); this.nextLook = this.time + 0.4; this.good = 0; }
   /** the parts of a picture setting that live in shared uniforms and materials */
@@ -42,9 +48,9 @@ export class Engine {
     const { q, r, scene } = this; paintNoise(r, q.id === 'light' ? 48 : 64); paintRock(r, q); await nap();
     const pack = await loadPack(world('world.bin'), (p) => step(p * 0.5, 'Surveying the Sierra')); step(0.52, 'Raising Half Dome'); await nap();
     this.terrain = new Terrain(pack, q); await this.terrain.load(q.aniso); scene.add(this.terrain.group); step(0.62, 'Raising Half Dome'); await nap();
-    this.face = new Face(pack, q); scene.add(this.face.build()); for (const l of this.terrain.levels) l.m.material.uniforms.uHole.value = this.face.hole; await nap();
+    this.face = new Face(pack, q); scene.add((this.faceMesh = this.face.build())); for (const l of this.terrain.levels) l.m.material.uniforms.uHole.value = this.face.hole; await nap();
     this.forest = await plantForest(this.terrain, q, await loadImage(world('v1.jpg'))); scene.add(this.forest, (this.talus = talus(this.terrain, this.face, q))); await nap();
-    this.shade = new LandShade(r, this.terrain, q.shade); this.sky = new Sky(r, q); scene.add(this.sky.dome);
+    this.shade = this.land = new LandShade(r, this.terrain, q.shade); this.sky = new Sky(r, q); scene.add(this.sky.dome);
     const { sun, rim, fill } = this.day; sun.castShadow = true; sun.shadow.mapSize.set(q.shadow, q.shadow); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.012; sun.shadow.radius = 2.2; Object.assign(sun.shadow.camera, { near: 5, far: 160, left: -11, right: 11, top: 11, bottom: -11 }); scene.add(sun, sun.target, rim, rim.target, fill);
     this.pipe = new Pipeline(r, q, scene); if (picture.safe) this.pipe.setSafe(picture.safe); step(0.68, 'Lighting the sky'); await nap();
   }
@@ -68,7 +74,7 @@ export class Engine {
   frame(dt, raw = dt) {
     this.time += dt; this.frameN++; U.uTime.value = this.time; U.uCloudOff.value.addScaledVector(this.wind, dt * (1 + this.day.storm)); this.day.update(dt); this.dt = dt; if (this.painter.on) this.painter.frame(dt); else { this.sky.renderLut(); this.sky.clouds(dt); } this.shade.update(false);
     this.envT += dt; if (this.day.stamp !== this.envStamp && this.envT > 1.2) this.relight();
-    this.terrain.update(this.cam); { const p = this.cam.position; this.talus.visible = Math.hypot(p.x - 60, p.y + 10, p.z - 90) < (this.q.lite ? 420 : 900); } const L = this.day.sun, f = this.focus, g = 0.25; L.target.position.set(Math.round(f.x / g) * g, Math.round(f.y / g) * g, Math.round(f.z / g) * g); L.position.copy(L.target.position).addScaledVector(U.uSunDir.value, 80); L.target.updateMatrixWorld(); { const lo = 1 - Math.min(1, Math.max(0, (U.uSunDir.value.y - 0.04) / 0.2)); L.shadow.normalBias = 0.012 + 0.07 * lo * lo; L.shadow.radius = 2.2 + 3 * lo; } const R = this.day.rim; R.target.position.copy(L.target.position); R.position.copy(L.target.position).add(this.rimV ||= new THREE.Vector3(-30, 46, 9)); R.target.updateMatrixWorld(); R.intensity = 0.42 * this.day.close; // a cool edge from the open sky above
+    if (!this.inCity) { this.terrain.update(this.cam); const p = this.cam.position; this.talus.visible = Math.hypot(p.x - 60, p.y + 10, p.z - 90) < (this.q.lite ? 420 : 900); } const L = this.day.sun, f = this.focus, g = 0.25; L.target.position.set(Math.round(f.x / g) * g, Math.round(f.y / g) * g, Math.round(f.z / g) * g); L.position.copy(L.target.position).addScaledVector(U.uSunDir.value, 80); L.target.updateMatrixWorld(); { const lo = 1 - Math.min(1, Math.max(0, (U.uSunDir.value.y - 0.04) / 0.2)); L.shadow.normalBias = 0.012 + 0.07 * lo * lo; L.shadow.radius = 2.2 + 3 * lo; } const R = this.day.rim; R.target.position.copy(L.target.position); R.position.copy(L.target.position).add(this.rimV ||= new THREE.Vector3(-30, 46, 9)); R.target.updateMatrixWorld(); R.intensity = 0.42 * this.day.close * (this.day.rimUp || 1); // a cool edge from the open sky above
     this.r.shadowMap.needsUpdate = this.frameN < 4 || !(this.frameN % 2) || !(this.gov.strain > 2 || (this.q.lite && this.gov.strain));
     this.pipe.exposure = this.day.exposure * (this.exposureMul || 1); this.pipe.dt = dt; this.pipe.render(this.cam, L, this.gov.strain); this.check(); if (this.gov.tick(raw)) this.resize();
   }
