@@ -8,7 +8,7 @@ const names = (L) => (L.length < 3 ? L.join(' and ') : L.length === 3 ? `${L[0]}
 export const PalsUI = {
   site() { return `${location.origin}${location.pathname}`; },
   /** the button on the title says who is in the lead of what, or what it is for */
-  palsBtn() { const b = this.scr.querySelector('.fr i'), P = this.g.pals; if (b) b.textContent = !P?.f.on ? 'Race their ghosts' : P.crew.length ? `With ${names(P.crew.map((c) => c.n))}` : 'Send your link'; },
+  palsBtn() { const b = this.scr.querySelector('.fr i'), P = this.g.pals; if (b) b.textContent = !P?.f.on ? 'Race their ghosts' : P.crew.length ? `With ${P.crew.length > 1 ? `${P.crew.length} friends` : P.crew[0].n}` : 'Send your link'; },
   /** the times of this climb, part by part. A tap starts there */
   friends(note = '') {
     const g = this.g, P = g.pals, f = P.f, on = f.on, any = SECTIONS.some((s) => P.mine(s.id)); this.palNote = note;
