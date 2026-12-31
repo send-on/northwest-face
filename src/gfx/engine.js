@@ -1,0 +1,52 @@
+import * as THREE from 'three';
+import { U, pass, draw, nap } from './common.js';
+import { Sky } from './sky.js';
+import { Daylight } from './daylight.js';
+import { Pipeline } from './pipeline.js';
+import { paintRock } from './rock.js';
+import { chooseQuality, Governor } from './quality.js';
+import { loadPack, loadImage } from '../world/pack.js';
+import { Terrain, LandShade } from '../world/terrain.js';
+import { Face } from '../world/face.js';
+import { plantForest } from '../world/trees.js';
+
+/** A block of 3D noise for clouds, mist and dust: soft billows in red, sharper cells in green. */
+export function paintNoise(r, N) {
+  const t = new THREE.WebGL3DRenderTarget(N, N, N, { format: THREE.RGFormat, type: THREE.UnsignedByteType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); for (const k of ['wrapS', 'wrapT', 'wrapR']) t.texture[k] = THREE.RepeatWrapping;
+  const m = pass(`uniform float uZ; vec3 h33(vec3 p){ p=fract(p*vec3(.1031,.1030,.0973)); p+=dot(p,p.yxz+33.33); return fract((p.xxy+p.yxx)*p.zyx); } vec3 w(vec3 i,float n){ return mod(i,n); }
+    float gr(vec3 p,float n){ vec3 i=floor(p),f=p-i,u=f*f*f*(f*(f*6.-15.)+10.); float r=0.; for(int k=0;k<8;k++){ vec3 o=vec3(k&1,(k>>1)&1,k>>2); vec3 g=h33(w(i+o,n)+n*7.)*2.-1.; vec3 q=mix(1.-u,u,o); r+=dot(g,f-o)*q.x*q.y*q.z; } return r; }
+    float wo(vec3 p,float n){ vec3 i=floor(p),f=p-i; float d=9.; for(int x=-1;x<=1;x++) for(int y=-1;y<=1;y++) for(int z=-1;z<=1;z++){ vec3 o=vec3(x,y,z); vec3 q=o+h33(w(i+o,n)+n*3.)-f; d=min(d,dot(q,q)); } return 1.-min(1.,sqrt(d)); }
+    void main(){ vec3 p=vec3(vUv,uZ); float pe=0.,a=.5,n=4.; for(int i=0;i<4;i++){ pe+=a*gr(p*n,n); n*=2.; a*=.5; } pe=saturate(pe*1.1+.5); float w1=wo(p*4.,4.)*.6+wo(p*8.,8.)*.28+wo(p*16.,16.)*.12; float w2=wo(p*8.,8.)*.58+wo(p*16.,16.)*.28+wo(p*32.,32.)*.14; o=vec4(saturate(pe+(w1-.52)*.75),w2,0.,1.); }`, { uZ: { value: 0 } });
+  for (let i = 0; i < N; i++) { m.uniforms.uZ.value = (i + 0.5) / N; draw(r, m, t, i); } U.uVol.value = t.texture;
+}
+
+export class Engine {
+  constructor(canvas) {
+    const r = (this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false }));
+    r.outputColorSpace = THREE.LinearSRGBColorSpace; r.toneMapping = THREE.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.shadowMap.autoUpdate = false; r.info.autoReset = false; r.debug.checkShaderErrors = !!globalThis.__SHADERS || location.search.includes('debug');
+    this.q = chooseQuality(r.getContext()); this.gov = new Governor(); this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(50, 1, 0.12, 90000); this.time = 0; this.day = new Daylight(); this.wind = new THREE.Vector2(7, 3); this.focus = new THREE.Vector3(); this.wallVis = 1; this.frameN = 0;
+  }
+  async load(step) {
+    const { q, r, scene } = this; paintNoise(r, q.id === 'low' ? 48 : 64); paintRock(r, q); await nap();
+    const pack = await loadPack('/world/world.bin', (p) => step(p * 0.5, 'Surveying the Sierra')); step(0.52, 'Raising Half Dome'); await nap();
+    this.terrain = new Terrain(pack, q); await this.terrain.load(q.aniso); scene.add(this.terrain.group); step(0.62, 'Raising Half Dome'); await nap();
+    this.face = new Face(pack, q); scene.add(this.face.build()); for (const l of this.terrain.levels) l.m.material.uniforms.uHole.value = this.face.hole; await nap();
+    this.forest = await plantForest(this.terrain, q, await loadImage('/world/v1.jpg')); scene.add(this.forest); await nap();
+    this.shade = new LandShade(r, this.terrain, q.shade); this.sky = new Sky(r, q); scene.add(this.sky.dome);
+    const { sun, rim, fill } = this.day; sun.castShadow = true; sun.shadow.mapSize.set(q.shadow, q.shadow); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.012; sun.shadow.radius = 2.2; Object.assign(sun.shadow.camera, { near: 5, far: 160, left: -11, right: 11, top: 11, bottom: -11 }); scene.add(sun, sun.target, rim, rim.target, fill);
+    this.pipe = new Pipeline(r, q, scene); step(0.68, 'Lighting the sky'); await nap();
+  }
+  async warm(step, a = 0.7, b = 0.85) { this.day.update(0); this.sky.renderLut(); this.shade.update(true); let n = 0; await this.sky.prime(async () => { step(Math.min(b, a + ++n * 0.003), 'Gathering clouds'); await nap(); }); this.relight(); }
+  relight() { this.sky.renderLut(); this.sky.environment(this.scene, this.wallVis); this.envStamp = this.day.stamp; this.envT = 0; }
+  /** repaint sky, clouds and mountain shadows at once, after jumping to another hour */
+  jump() { this.day.update(0); this.sky.renderLut(); this.shade.k = 0; this.shade.update(true); this.relight(); }
+  shadowSpan(s) { const c = this.day.sun.shadow.camera; if (c.right === s) return; c.left = c.bottom = -s; c.right = c.top = s; c.updateProjectionMatrix(); }
+  resize() { const w = innerWidth, h = innerHeight, d = devicePixelRatio || 1; this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); const pr = d >= 2 && Math.min(w, h) < 900 ? this.q.pr * 1.25 : Math.min(this.q.pr, Math.max(1, d * 0.9)); this.pipe.resize(w, h, pr * this.gov.scale); }
+  frame(dt, raw = dt) {
+    this.time += dt; this.frameN++; U.uTime.value = this.time; U.uCloudOff.value.addScaledVector(this.wind, dt * (1 + this.day.storm)); this.day.update(dt); this.sky.renderLut(); this.sky.clouds(dt); this.shade.update(false);
+    this.envT += dt; if (this.day.stamp !== this.envStamp && this.envT > 1.2) this.relight();
+    this.terrain.update(this.cam); const L = this.day.sun, f = this.focus, g = 0.25; L.target.position.set(Math.round(f.x / g) * g, Math.round(f.y / g) * g, Math.round(f.z / g) * g); L.position.copy(L.target.position).addScaledVector(U.uSunDir.value, 80); L.target.updateMatrixWorld();
+    this.r.shadowMap.needsUpdate = this.frameN < 4 || !(this.q.lite && this.frameN % 2) || this.gov.strain === 0;
+    this.pipe.exposure = this.day.exposure * (this.exposureMul || 1); this.pipe.render(this.cam, L, this.gov.strain); if (this.gov.tick(raw)) this.resize();
+  }
+}
