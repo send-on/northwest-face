@@ -40,7 +40,7 @@ export function chooseQuality(gl, pick) {
 export function retune(q, gl, pick) { const n = chooseQuality(gl, pick); for (const k of LIVE) q[k] = n[k]; q.id = n.id; q.forced = n.forced; return q; }
 
 /** What this device has shown it can draw. Kept, so a phone that once came out black starts with the picture that worked. */
-export const picture = { get safe() { const u = +new URLSearchParams(location.search).get('safe'); return u >= 1 && u <= 3 ? u : Math.min(3, +(localStorage.getItem('nf.safe') || 0) || 0); }, set safe(k) { k ? localStorage.setItem('nf.safe', k) : localStorage.removeItem('nf.safe'); }, note: '' };
+export const picture = { get safe() { const u = +new URLSearchParams(location.search).get('safe'); return u >= 1 && u <= 3 ? u : Math.min(3, +(localStorage.getItem('nf.safe') || 0) || 0); }, set safe(k) { try { k ? localStorage.setItem('nf.safe', k) : localStorage.removeItem('nf.safe'); } catch { /* full */ } }, note: '' };
 
 /**
  * Holds the frame rate. Under 54 a second it first lowers the resolution, then gives up passes one group at a time:
