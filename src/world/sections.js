@@ -3,17 +3,17 @@
 const P = (...a) => a;
 export const SECTIONS = [
   {
-    id: 'first', name: 'First Crack', pitch: 'Pitch 1', grade: '5.10', x: 63, y: 1, len: 20.6, hour: 6.55, side: 1, wx: { cover: 0.26, storm: 0, haze: 1.1, mist: 1.0 },
+    id: 'first', name: 'First Crack', pitch: 'Pitch 1', grade: '5.10', x: 63, y: -8, len: 20.6, hour: 14.55, side: 1, wx: { cover: 0.26, storm: 0, haze: 1.1, mist: 1.0 },
     path: [P(0, 0), P(0.12, 3), P(0.5, 7), P(0.2, 11), P(0.62, 15), P(0.3, 19), P(0.2, 20.6)],
     cracks: [{ w: [[0, 0.056], [3, 0.052], [6.2, 0.046], [7, 0.023], [9.8, 0.021], [10.8, 0.05], [15, 0.056], [17, 0.075], [20.6, 0.088]], depth: 0.34, side: 0.05 }],
-    ledges: [{ v: 0, d: 6, ground: true }, { v: 10.9, d: 0.26, u0: -1.6, u1: 0.9 }, { v: 20.6, d: 1.5 }],
+    ledges: [{ v: 0, d: 4, ground: true }, { v: 10.9, d: 0.26, u0: -1.6, u1: 0.9 }, { v: 20.6, d: 1.5 }],
     zones: [{ to: 6.4, style: 'hands' }, { to: 10.4, style: 'fingers' }, { to: 16.4, style: 'hands' }, { to: 20.6, style: 'fist' }],
     trees: [[-2.6, 20.6, 0.7, 3.4]], piton: [-0.62, 8.6],
-    intro: 'Dawn at the foot of the wall. A clean crack runs up out of the shade.',
+    intro: 'The afternoon sun has just come round to the wall. A clean crack runs up into it.',
     relic: ['1957', 'Royal Robbins, Jerry Gallwas and Mike Sherrick started up here on 24 June 1957. Five days later they stood on top. It was the first Grade VI climb in America.'],
   },
   {
-    id: 'splitter', name: 'The Splitter', pitch: 'Pitch 4', grade: '5.11', x: 58, y: 66, len: 21, hour: 8.6, side: -1, wx: { cover: 0.24, storm: 0, haze: 1, mist: 0.75 },
+    id: 'splitter', name: 'The Splitter', pitch: 'Pitch 4', grade: '5.11', x: 58, y: 66, len: 21, hour: 15.0, side: 1, wx: { cover: 0.24, storm: 0, haze: 1, mist: 0.75 },
     path: [P(0, 0), P(-0.2, 2), P(-0.35, 8), P(0.1, 11), P(0.25, 15), P(-0.1, 21)],
     corner: { v0: 0.6, v1: 9.2, l: 3.2, r: 0.10, d: 0.52 },
     cracks: [{ w: [[0, 0.032], [8.6, 0.03], [9.4, 0.024], [16.4, 0.022], [17.5, 0.048], [21, 0.056]], depth: 0.3, side: 0.02 }],
@@ -24,7 +24,7 @@ export const SECTIONS = [
     relic: ['The gear', 'The 1957 team carried pitons hammered from hard steel for the thin cracks. Jerry Gallwas forged many of them himself.'],
   },
   {
-    id: 'higbee', name: "Higbee 'Hedral", pitch: 'Pitch 10, free variation', grade: '5.12a', x: 74, y: 186, len: 20.5, hour: 10.6, side: 1, wx: { cover: 0.3, storm: 0, haze: 0.9, mist: 0.5 },
+    id: 'higbee', name: "Higbee 'Hedral", pitch: 'Pitch 10, free variation', grade: '5.12a', x: 74, y: 186, len: 20.5, hour: 15.5, side: 1, wx: { cover: 0.3, storm: 0, haze: 0.9, mist: 0.5 },
     path: [P(0, 0), P(0.1, 4), P(0.35, 9), P(0.2, 14), P(0.5, 20.5)],
     corner: { v0: 0.4, v1: 19.6, l: 0.95, r: 0.85, d: 0.95 },
     cracks: [{ w: [[0, 0.02], [6, 0.014], [9, 0.018], [12, 0.011], [16, 0.02], [20.5, 0.028]], depth: 0.2, side: 0 }],
@@ -35,7 +35,7 @@ export const SECTIONS = [
     relic: ['1976', 'Art Higbee and Jim Erickson tried this wall once a year from 1972. On the fifth attempt they freed it. This corner carries Higbee’s name.'],
   },
   {
-    id: 'scar', name: 'The Scar', pitch: 'Pitches 11 and 12', grade: '5.11c', x: 88, y: 226, len: 20, hour: 14.35, side: -1, wx: { cover: 0.34, storm: 0, haze: 0.85, mist: 0.3 }, fresh: 1,
+    id: 'scar', name: 'The Scar', pitch: 'Pitches 11 and 12', grade: '5.11c', x: 88, y: 226, len: 20, hour: 16.1, side: -1, wx: { cover: 0.34, storm: 0, haze: 0.85, mist: 0.3 }, fresh: 1,
     path: [P(-1.6, 0), P(-1.5, 3), P(-0.6, 6), P(0.7, 9), P(0.8, 13), P(-0.2, 16.4), P(0, 20)],
     ledges: [{ v: 0, d: 1.0 }, { v: 9.4, d: 0.16, u0: 0.1, u1: 1.6 }, { v: 20, d: 1.2 }],
     zones: [{ to: 4, style: 'face' }, { to: 6.4, style: 'flag', g: 1 }, { to: 9.2, style: 'dropknee' }, { to: 12.4, style: 'crimp' }, { to: 14.6, style: 'flag', g: -1 }, { to: 20, style: 'face' }],
@@ -44,7 +44,7 @@ export const SECTIONS = [
     relic: ['July 2015', 'After a wet Fourth of July weekend, a sheet of granite as tall as a building let go here and took two pitches of the route with it. Nobody was on the wall.'],
   },
   {
-    id: 'chimney', name: 'The Chimneys', pitch: 'Pitches 13 and 14', grade: '5.9', x: 72, y: 286, len: 21, hour: 15.6, side: 1, wx: { cover: 0.38, storm: 0.05, haze: 0.95, mist: 0.3 },
+    id: 'chimney', name: 'The Chimneys', pitch: 'Pitches 13 and 14', grade: '5.9', x: 72, y: 286, len: 21, hour: 16.7, side: 1, wx: { cover: 0.38, storm: 0.05, haze: 0.95, mist: 0.3 },
     path: [P(0, 0), P(0.1, 6), P(-0.1, 12), P(0.15, 21)],
     chimney: { v0: 1.6, v1: 19.4, w: [[0, 0.78], [6, 0.72], [11, 0.62], [15, 0.72], [21, 0.8]], d: 1.45 },
     ledges: [{ v: 0, d: 1.3 }, { v: 10.4, d: 0.25, u0: -0.34, u1: 0.34, chock: true }, { v: 21, d: 1.4 }],
@@ -54,7 +54,7 @@ export const SECTIONS = [
     relic: ['Inside', 'Chimneys were the pride of the early Valley climbers. No holds, no gear, only pressure: push with your feet and your back stays put.'],
   },
   {
-    id: 'fist', name: 'The Fist Crack', pitch: 'Pitches 15 to 17', grade: '5.9+', x: 60, y: 368, len: 21.4, hour: 17.0, side: -1, wx: { cover: 0.45, storm: 0.25, haze: 1, mist: 0.3 },
+    id: 'fist', name: 'The Fist Crack', pitch: 'Pitches 15 to 17', grade: '5.9+', x: 60, y: 368, len: 21.4, hour: 17.3, side: -1, wx: { cover: 0.45, storm: 0.25, haze: 1, mist: 0.3 },
     path: [P(0, 0), P(0.1, 4), P(-0.25, 9), P(0.1, 13), P(0.5, 17), P(0.3, 21.4)],
     cracks: [{ w: [[0, 0.08], [3, 0.094], [8, 0.1], [9.6, 0.16], [12.4, 0.19], [13.4, 0.1], [16, 0.085], [18, 0.056], [21.4, 0.05]], depth: 0.45, side: 0.04 }],
     roof: { v: 13.6, d: 0.42, u0: -2.2, u1: 2.4 },
@@ -65,7 +65,7 @@ export const SECTIONS = [
     relic: ['Big Sandy', 'The best bedroom on the wall, and the last real rest. In 2008 Alex Honnold stopped here for four minutes in the middle of climbing the whole face without a rope.'],
   },
   {
-    id: 'zigzags', name: 'The Zig Zags', pitch: 'Pitches 18 to 20', grade: '5.12a', x: 55, y: 424, len: 21.2, hour: 18.0, side: 1, wx: { cover: 0.55, storm: 0.6, haze: 1.1, mist: 0.35 },
+    id: 'zigzags', name: 'The Zig Zags', pitch: 'Pitches 18 to 20', grade: '5.12a', x: 55, y: 424, len: 21.2, hour: 18.05, side: -1, wx: { cover: 0.55, storm: 0.6, haze: 1.1, mist: 0.35 },
     path: [P(0, 0), P(-0.3, 1.5), P(-1.7, 6.2), P(-1.5, 7.4), P(0.6, 11.6), P(0.5, 12.8), P(-1.1, 17), P(-0.9, 21.2)],
     corner: { v0: 0.6, v1: 20.4, l: 0.14, r: 2.6, d: 0.42 },
     cracks: [{ w: [[0, 0.03], [4, 0.024], [7, 0.02], [9, 0.026], [12.6, 0.018], [16, 0.022], [18, 0.034], [21.2, 0.05]], depth: 0.26, side: 0 }],
@@ -86,7 +86,7 @@ export const SECTIONS = [
     relic: ['The name', 'Robbins’ team was out of ideas under the overhanging Visor when they found this ledge leading left to the way off. The name needs no explaining.'],
   },
   {
-    id: 'visor', name: 'The Slab and the Visor', pitch: 'Pitches 22 and 23', grade: '5.12 or old bolts', x: 22, y: 561, len: 21, hour: 19.75, side: -1, wx: { cover: 0.42, storm: 0.12, haze: 1.1, mist: 0.4 }, tilt: 22,
+    id: 'visor', name: 'The Slab and the Visor', pitch: 'Pitches 22 and 23', grade: '5.12 or old bolts', x: 22, y: 571.4, len: 21, hour: 19.6, side: -1, wx: { cover: 0.42, storm: 0.12, haze: 1.1, mist: 0.4 }, tilt: 22,
     path: [P(0, 0), P(-0.4, 3), P(0.6, 7), P(0.2, 11.4), P(0.5, 14), P(0.1, 21)],
     ledges: [{ v: 0, d: 0.8 }, { v: 12.4, d: 0.5, u0: -2.5, u1: 3 }, { v: 21, d: 7, summit: true }],
     zones: [{ to: 12, style: 'slab' }, { to: 21, style: 'blocks' }],

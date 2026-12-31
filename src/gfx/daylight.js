@@ -39,7 +39,7 @@ export class Daylight {
     const g = Math.max(U.uSunDir.value.y, 0.04) * low * 0.05, H = this.fill; H.color.setRGB(U.uAmb.value.x * 0.16, U.uAmb.value.y * 0.16, U.uAmb.value.z * 0.17, THREE.LinearSRGBColorSpace); H.groundColor.setRGB(s.x * g + 0.01, s.y * g * 0.95 + 0.01, s.z * g * 0.8 + 0.01, THREE.LinearSRGBColorSpace); H.intensity = 1 + this.flash * 6;
     const rm = this.rim, h = U.uHorizon.value; rm.color.setRGB(h.x, h.y, h.z, THREE.LinearSRGBColorSpace);
     // The eye adapts: darker when we stand in the shade of the wall, brighter for the open valley.
-    const lit = clamp(U.uSunDir.value.z * 1.6 + 0.25) * low, wide = mix(mix(0.62, 0.30, ss(-0.08, 0.12, el)), 0.17, ss(0.1, 0.8, el)), wall = mix(mix(1.5, 1.05, ss(-0.05, 0.2, el)), 0.60, ss(0.2, 1.0, el));
+    const lit = clamp(U.uSunDir.value.z * 1.6 + 0.25) * low, wide = mix(mix(0.62, 0.30, ss(-0.08, 0.12, el)), 0.17, ss(0.1, 0.8, el)), wall = mix(mix(1.5, 1.0, ss(-0.05, 0.2, el)), 0.54, ss(0.2, 1.0, el));
     this.exposure = mix(wide, mix(wall, wide * 1.08, lit), this.close); this.exposure = mix(this.exposure, 4.6, ss(-0.05, -0.2, el)) * (1 + this.storm * 0.35);
     this.stamp = Math.round(el * 90) + Math.round(this.storm * 6) * 1000 + Math.round(this.cover * 10) * 1e5;
   }

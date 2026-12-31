@@ -37,20 +37,20 @@ export class Terrain {
           float hAt(vec2 p){ p=clamp(p,vec2(0.),vec2(1022.99)); ivec2 i=ivec2(p); vec2 f=p-vec2(i); return mix(mix(texelFetch(uH,i,0).r,texelFetch(uH,i+ivec2(1,0),0).r,f.x),mix(texelFetch(uH,i+ivec2(0,1),0).r,texelFetch(uH,i+ivec2(1,1),0).r,f.x),f.y); }
           void main(){ vec2 xz=aTile.xy+position.xz*aTile.z; vec2 u=(xz-uL.xy)/uL.z+.5; vU=u; float h=hAt(u*1024.-.5)-position.y*(aTile.z*.09+2.); vW=vec3(xz.x,h,xz.y); gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`,
         fragmentShader: `${COMMON}
-          in vec3 vW; in vec2 vU; layout(location=0) out vec4 o; uniform sampler2D uN,uC,uV,uHole,uRockC,uRockD; uniform vec4 uL; uniform vec3 uIn;
+          in vec3 vW; in vec2 vU; layout(location=0) out vec4 o; uniform sampler2D uN,uC,uV,uHole,uRockA,uRockB,uRockC,uRockD; uniform vec4 uL; uniform vec3 uIn;
           void main(){ if(uL.w>.5){ vec2 q=abs(vW.xz-uIn.xy)/uIn.z; if(max(q.x,q.y)<.493) discard; }
             vec3 n=normalize(texture(uN,vU).xyz*vec3(2.,1.,2.)-vec3(1.,0.,1.)); if(uL.w<.5&&n.y<.56){ vec2 hq=texture(uHole,vec2((vW.x+320.5)/980.,(vW.y+120.5)/718.)).rg; if(hq.r>.5&&abs(hq.g*680.-260.-vW.z)<26.) discard; }
-            vec3 c=texture(uC,vU).rgb; c=c*c*.6; float veg=texture(uV,vU).r; vec3 rd=vW-uCam; float D=length(rd); rd/=D;
+            vec3 c=texture(uC,vU).rgb; c=c*c*.6; if(uL.w>2.5) c=mix(c,vec3(dot(c,vec3(.3,.5,.2)))*vec3(.86,.92,1.),.72)*.8; float veg=texture(uV,vU).r; vec3 rd=vW-uCam; float D=length(rd); rd/=D;
             float steep=smoothstep(.80,.45,n.y);
-            // bare granite: water streaks and joints down the fall line, dark patina where it lies back
-            vec2 fall=normalize(n.xz+1e-4); vec2 q=mix(vW.xz,vec2(dot(vW.xz,vec2(-fall.y,fall.x)),vW.y),steep); float near=exp(-D/3800.);
-            float s1=texture(uRockC,q/vec2(140.,420.)).b,s2=texture(uRockC,q/vec2(38.,120.)+.37).b,s3=texture(uRockC,q/61.).r,s4=texture(uRockC,q/19.+.2).r; vec4 K1=texture(uRockD,q/vec2(92.,140.)),K2=texture(uRockD,q/vec2(23.,37.)+.3);
-            float L=dot(c,vec3(.35,.4,.25)); vec3 rock=mix(c,vec3(L)*vec3(1.05,1.,.92),.45)*.92; float pat=smoothstep(.40,.78,s1*.5+s2*.3+s3*.3); rock*=mix(1.12,.50,pat*mix(.75,1.,steep)); rock*=mix(1.,.62+.76*s4,near)*mix(1.,.55+.8*K1.w*K1.w+.1,.9)*mix(1.,.6+.7*K2.w,near); rock=mix(rock,rock*vec3(1.14,.96,.74),smoothstep(.5,.85,s3)*.5);
+            // bare granite: water streaks and joints down the fall line, dark patina where it lies back; painted from three sides so it never swirls
+            vec3 tw=max(pow(abs(n),vec3(6.))-.03,0.); tw/=tw.x+tw.y+tw.z; float near=exp(-D/3800.),s1=0.,s2=0.,s3=0.,s4=0.; vec4 K1=vec4(0.),K2=vec4(0.); vec3 bump=vec3(0.),gbd=vec3(0.); float nr=exp(-D/34.);
+            for(int k=0;k<3;k++){ float w=k==0?tw.y:k==1?tw.x:tw.z; if(w<.002) continue; vec2 q=k==0?vW.xz:k==1?vW.zy:vW.xy; s1+=w*texture(uRockC,q/vec2(140.,420.)).b; s2+=w*texture(uRockC,q/vec2(38.,120.)+.37).b; s3+=w*texture(uRockC,q/61.).r; s4+=w*texture(uRockC,q/19.+.2).r; vec4 a1=texture(uRockD,q/vec2(92.,140.)),a2=texture(uRockD,q/vec2(23.,37.)+.3); K1+=w*a1; K2+=w*a2; vec2 b=(a1.xy-.5)*1.5*exp(-D/9000.)+(a2.xy-.5)*1.3*near; bump+=w*(k==0?vec3(b.x,0.,b.y):k==1?vec3(0.,b.y,b.x):vec3(b.x,b.y,0.)); if(nr>.02) gbd+=w*texture(uRockB,q/.9).rgb*texture(uRockB,q/3.7+.3).rgb; }
+            float L=dot(c,vec3(.35,.4,.25)); vec3 rock=mix(c,vec3(L)*vec3(1.05,1.,.92),.45)*.92; float pat=smoothstep(.40,.78,s1*.5+s2*.3+s3*.3)*mix(1.,.30+.70*steep,exp(-D/260.)); rock*=mix(vec3(1.),gbd*2.1,nr); float vr=smoothstep(.36,.64,texture(uRockC,vec2(vW.x+vW.y*.6,vW.z-vW.y*.4)/1130.).r*.7+texture(uRockC,vec2(vW.z,vW.x)/410.).r*.3); rock*=mix(1.12,mix(.78,.50,vr),pat*mix(.75,1.,steep)); rock*=mix(vec3(1.05,1.01,.95),vec3(.93,.96,1.),vr); rock*=mix(1.,.62+.76*s4,near)*mix(1.,.55+.8*K1.w*K1.w+.1,.9)*mix(1.,.6+.7*K2.w,near); rock=mix(rock,rock*vec3(1.14,.96,.74),smoothstep(.5,.85,s3)*.5);
             // forest: clumped crowns with dark gaps, only as fine as the eye can hold
             float f1=vn(vW.xz/5.5+vW.y*.05),f2=vn(vW.xz/13.),f3=vn(vW.xz/47.); float cr=mix(.5,smoothstep(.25,.8,f1*.62+f2*.38),exp(-D/2400.)); vec3 fo=mix(vec3(.008,.015,.008),vec3(.040,.055,.022),cr)*(.7+.6*f3); fo=mix(fo,c*.6,.35);
             float vg=smoothstep(.12,.62,veg*1.1-steep*.55+(f2-.5)*.7*step(.05,veg)+(f3-.5)*.3*step(.05,veg)); vec3 a=mix(rock,fo,vg);
-            vec3 tx=normalize(vec3(-fall.y,0.,fall.x)),ty=normalize(cross(n,tx)); ty*=sign(ty.y+1e-4); vec2 bm=((K1.xy-.5)*1.5*exp(-D/9000.)+(K2.xy-.5)*1.3*near)*(1.-vg)*mix(.55,1.,steep); vec3 nn=n+tx*bm.x+ty*bm.y; vec2 tb=vec2(vn(vW.xz/5.5+vec2(.35,0.)+vW.y*.05)-f1,vn(vW.xz/5.5+vec2(0.,.35)+vW.y*.05)-f1); nn.xz-=tb*2.6*vg*exp(-D/1500.); nn=normalize(nn);
-            float sun=sunVis(vW+n*4.); float nl=max(dot(nn,uSunDir),0.); float ao=mix(.55+.55*K1.w,.45+.55*cr,vg)*(.6+.4*n.y);
+            vec3 nn=n+bump*(1.-vg)*mix(.55,1.,steep); vec2 tb=vec2(vn(vW.xz/5.5+vec2(.35,0.)+vW.y*.05)-f1,vn(vW.xz/5.5+vec2(0.,.35)+vW.y*.05)-f1); nn.xz-=tb*2.6*vg*exp(-D/1500.); nn=normalize(nn);
+            float sun=sunVis(vW+n*8.); float nl=max(dot(nn,uSunDir),0.); float ao=mix(.55+.55*K1.w,.45+.55*cr,vg)*(.6+.4*n.y);
             vec3 col=a*(uSunCol*nl*sun*.42+(uAmb*(.5+.5*nn.y)*.62+uHorizon*.12*(1.-abs(nn.y)))*ao+uSunCol*max(uSunDir.y,0.)*.035*(1.-nn.y));
             col+=a*vg*uSunCol*sun*pow(max(dot(rd,uSunDir),0.),6.)*.10; float wet=uL.w<2.5?smoothstep(.022,.010,dot(c,vec3(.33)))*step(veg,.12)*smoothstep(.985,.998,n.y):0.; col=mix(col,skyCol(reflect(rd,vec3(0.,1.,0.)))*.55,wet*.8);
             o=vec4(col*(1.+uFlash*1.5),1.); }`,

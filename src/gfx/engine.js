@@ -45,7 +45,7 @@ export class Engine {
   frame(dt, raw = dt) {
     this.time += dt; this.frameN++; U.uTime.value = this.time; U.uCloudOff.value.addScaledVector(this.wind, dt * (1 + this.day.storm)); this.day.update(dt); this.sky.renderLut(); this.sky.clouds(dt); this.shade.update(false);
     this.envT += dt; if (this.day.stamp !== this.envStamp && this.envT > 1.2) this.relight();
-    this.terrain.update(this.cam); const L = this.day.sun, f = this.focus, g = 0.25; L.target.position.set(Math.round(f.x / g) * g, Math.round(f.y / g) * g, Math.round(f.z / g) * g); L.position.copy(L.target.position).addScaledVector(U.uSunDir.value, 80); L.target.updateMatrixWorld();
+    this.terrain.update(this.cam); const L = this.day.sun, f = this.focus, g = 0.25; L.target.position.set(Math.round(f.x / g) * g, Math.round(f.y / g) * g, Math.round(f.z / g) * g); L.position.copy(L.target.position).addScaledVector(U.uSunDir.value, 80); L.target.updateMatrixWorld(); const R = this.day.rim; R.target.position.copy(L.target.position); R.position.copy(L.target.position).add(this.rimV ||= new THREE.Vector3(-30, 46, 9)); R.target.updateMatrixWorld(); R.intensity = 0.42 * this.day.close; // a cool edge from the open sky above
     this.r.shadowMap.needsUpdate = this.frameN < 4 || !(this.q.lite && this.frameN % 2) || this.gov.strain === 0;
     this.pipe.exposure = this.day.exposure * (this.exposureMul || 1); this.pipe.render(this.cam, L, this.gov.strain); if (this.gov.tick(raw)) this.resize();
   }

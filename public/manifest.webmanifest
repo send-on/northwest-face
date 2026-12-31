@@ -1,0 +1,1 @@
+{ "name": "Northwest Face", "short_name": "NW Face", "start_url": "/", "display": "fullscreen", "orientation": "any", "background_color": "#11151b", "theme_color": "#11151b", "icons": [ { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }, { "src": "/icon-180.png", "sizes": "180x180", "type": "image/png" } ] }

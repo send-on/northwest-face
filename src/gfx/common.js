@@ -7,7 +7,7 @@ export const U = {
   uSunDir: { value: v3(0.4, 0.4, 0.3) }, // whichever of sun or moon is lighting the scene
   uSunCol: { value: v3(1, 1, 1) }, uSunTrue: { value: v3(0, 1, 0) }, uSunHigh: { value: v3(1, 1, 1) },
   uAmb: { value: v3(0.3, 0.4, 0.6) }, uHorizon: { value: v3(0.4, 0.5, 0.6) },
-  uCover: { value: 0.35 }, uStorm: { value: 0 }, uHaze: { value: 1 }, uMist: { value: 0.6 }, uNight: { value: 0 }, uWet: { value: 0 }, uFlash: { value: 0 },
+  uCover: { value: 0.35 }, uStorm: { value: 0 }, uHaze: { value: 1 }, uMist: { value: 0.6 }, uNight: { value: 0 }, uWet: { value: 0 }, uGust: { value: 0.2 }, uWindDir: { value: v3(1, 0.1, 0.25) }, uFlash: { value: 0 },
   uCloudOff: { value: new THREE.Vector2() },
   uSky: { value: null }, uClouds: { value: null }, uCloudsB: { value: null }, uCloudMix: { value: 0 }, uVol: { value: null },
   uSh0: { value: null }, uSh1: { value: null }, uSh2: { value: null }, uRockA: { value: null }, uRockB: { value: null }, uRockC: { value: null }, uRockD: { value: null },
@@ -36,11 +36,11 @@ float cloudShade(vec3 p){ vec3 q=p+uSunDir*(1900.-p.y)/max(uSunDir.y,.12); float
 float shLevel(sampler2D m,vec2 c,float s,vec3 p,out float w){ vec2 u=(p.xz-c)/s+.5; vec2 e=min(u,1.-u); w=smoothstep(0.,.04,min(e.x,e.y)); return texture(m,u).r; }
 /** 1 where the sun clears the mountains, 0 where the land shades it */
 float landShade(vec3 p){ float w0,w1,w2; float a=shLevel(uSh0,vec2(80.,60.),2560.,p,w0),b=shLevel(uSh1,vec2(0.),10240.,p,w1),c=shLevel(uSh2,vec2(0.),30720.,p,w2);
-  float v=mix(1.,smoothstep(-12.,24.,p.y-c+6.),w2); v=mix(v,smoothstep(-6.,12.,p.y-b+3.),w1); return mix(v,smoothstep(-2.5,5.,p.y-a+1.5),w0); }
+  float v=mix(1.,smoothstep(-12.,24.,p.y-c+6.),w2); v=mix(v,smoothstep(-14.,18.,p.y-b+5.),w1); return mix(v,smoothstep(-9.,9.,p.y-a+3.),w0); }
 float sunVis(vec3 p){ return landShade(p)*cloudShade(p); }
 const vec3 BR=vec3(5.8,13.5,33.1)*1.5e-6;
 /** what the air between the eye and a surface does to its colour */
-vec3 aerial(vec3 col,vec3 ro,vec3 rd,float dist){ float hm=exp(-max(ro.y+rd.y*dist*.5+900.,0.)/2600.); vec3 b=BR+vec3(8.5e-6)*uHaze*(.4+1.4*exp(-max(ro.y+rd.y*dist*.6+900.,0.)/900.)); vec3 T=exp(-b*dist*hm*1.6); vec3 d=normalize(vec3(rd.x,max(rd.y,0.)*.35+.05,rd.z)); return col*T+skyCol(d)*(1.-T); }
+vec3 aerial(vec3 col,vec3 ro,vec3 rd,float dist){ float hm=exp(-max(ro.y+rd.y*dist*.5+900.,0.)/2600.); vec3 b=BR+vec3(8.5e-6)*uHaze*(.4+1.4*exp(-max(ro.y+rd.y*dist*.6+900.,0.)/900.)); vec3 T=exp(-b*dist*hm*(1.6+dist*.00006)); vec3 d=normalize(vec3(rd.x,max(rd.y,0.)*.35+.05,rd.z)); return col*T+skyCol(d)*(1.-T); }
 `;
 
 const quad = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)), null);

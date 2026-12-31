@@ -59,12 +59,12 @@ const ROCK_ALBEDO = /* glsl */`
   // from far away the wall still needs relief: flakes, corners and buttresses too fine for the survey
   float far=smoothstep(30.,120.,dist),rel=.5; if(far>.01){ vec4 F=nt(uRockD,vW.xy/vec2(71.,117.)),F2=nt(uRockD,vW.xy/vec2(23.,47.)+.4); float f2=1.-smoothstep(300.,1500.,dist)*.6; dn+=vec3((F.xy-.5)*2.6+(F2.xy-.5)*1.7*f2,0.)*far; rel=F.w*.6+F2.w*.4; D.w=mix(D.w,rel,far); }
   rkN=normalize(gn+dn*(1.-.25*far));
-  vec3 c=B.rgb*B.rgb; vec4 s=stains(vW); float cav=D.w; float med=mix(texture(uRockC,vW.xy/2.9).r*.5+texture(uRockC,vW.xy/.93+vW.z).r*.5,nt(uRockC,vW.xy/19.).r,far*.8);
-  c*=mix(vec3(.52,.515,.51),vec3(.80,.78,.745),smoothstep(.15,.85,med*.6+nt(uRockC,vW.xy/87.).r*.4));
-  c=mix(c,c*vec3(1.02,.80,.56)+vec3(.025,.012,0.),s.g*(.30+.5*med)); // iron
+  vec3 c=B.rgb*B.rgb; vec3 sp=abs(gn.y)>.62?vec3(vW.x+vW.z*.31,470.+vW.z*1.9+vW.x*.2,vW.y):vW; vec4 s=stains(sp); float cav=D.w; float med=mix(texture(uRockC,sp.xy/2.9).r*.5+texture(uRockC,sp.xy/.93+sp.z).r*.5,nt(uRockC,sp.xy/19.).r,far*.8);
+  c*=mix(vec3(.52,.515,.51),vec3(.80,.78,.745),smoothstep(.15,.85,med*.6+nt(uRockC,sp.xy/87.).r*.4));
+  c=mix(c,c*vec3(1.02,.80,.56)+vec3(.025,.012,0.),s.g*(.30+.5*med)*(1.-.6*smoothstep(.45,.8,abs(gn.y)))); // iron
   c=mix(c,c*1.18+vec3(.055,.055,.052),s.b*.85);                       // clean scar
-  float li=s.a*smoothstep(.38,.74,med*.75+.35*cav-.05+(texture(uRockC,vW.xy/.61).r-.5)*.35*(1.-far)); c=mix(c,vec3(.105,.106,.100)*(1.+B.a*.6),li*.55);
-  float st=saturate(s.r*(.55+.75*med)); c=mix(c,c*vec3(.15,.145,.15)+.008,st*.86);
+  float li=s.a*smoothstep(.38,.74,med*.75+.35*cav-.05+(texture(uRockC,sp.xy/.61).r-.5)*.35*(1.-far)); c=mix(c,vec3(.105,.106,.100)*(1.+B.a*.6),li*.55);
+  float flat1=smoothstep(.45,.8,abs(gn.y)); float st=saturate(s.r*(.55+.75*med))*(1.-flat1*.85); c=mix(c,c*vec3(.15,.145,.15)+.008,st*.86);
   float hair=smoothstep(.30,.12,D.w); c*=1.-.35*hair; c*=mix(.80+.34*cav,.45+1.05*cav,far*.8);
   float ck=vRk.z; c=mix(c,c*vec3(.50,.46,.42),ck*.55);                  // old dirt inside cracks
   float ch=vRk.y*smoothstep(.15,.75,B.a*.55+med*.5+vRk.y*.35); c=mix(c,vec3(.86,.87,.88),saturate(ch)*.80);
@@ -76,11 +76,14 @@ const ROCK_ALBEDO = /* glsl */`
 export function rockMaterial(extra = {}) {
   const { hole, key, ...rest } = extra, m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 1, metalness: 0, specularIntensity: 0.75, ...rest });
   return patch(m, {
-    key: 'rock' + (extra.key || ''), uniforms: { uNear: { value: new THREE.Vector3() }, uHoleBox: rockHole }, shadeOffset: '+vNW*3.+vec3(0.,0.,9.)',
-    vertPars: 'attribute vec4 aRk; varying vec4 vRk;', vert: 'vRk=aRk;', fragPars: `${ROCK_FRAG}\nuniform vec4 uHoleBox;`,
-    albedo: `${extra.hole ? 'if(vW.x>uHoleBox.x&&vW.x<uHoleBox.y&&vW.y>uHoleBox.z&&vW.y<uHoleBox.w) discard;' : ''}\n${ROCK_ALBEDO}`,
+    key: 'rock' + (extra.key || ''), uniforms: { uNear: { value: new THREE.Vector3() }, uHoleBox: rockHole, uDetail: rockDetail }, shadeOffset: '+vNW*3.+vec3(0.,0.,9.)',
+    vertPars: 'attribute vec4 aRk; varying vec4 vRk;', vert: 'vRk=aRk;', fragPars: `${ROCK_FRAG}\nuniform vec4 uHoleBox; uniform float uDetail;`,
+    albedo: `${extra.hole ? 'if(vW.x>uHoleBox.x&&vW.x<uHoleBox.y&&vW.y>uHoleBox.z&&vW.y<uHoleBox.w&&h12(gl_FragCoord.xy)<uDetail) discard;' : 'if(uDetail<.999&&h12(gl_FragCoord.xy)>=uDetail) discard;'}\n${ROCK_ALBEDO}`,
     rough: 'roughnessFactor=clamp(rkR,.08,1.);', normal: 'normal=normalize((viewMatrix*vec4(rkN,0.)).xyz);',
+    emissive: 'float spD=length(vW-uCam); if(spD<6.){ vec2 sg=floor((abs(vNW.z)>.5?vW.xy:abs(vNW.x)>abs(vNW.y)?vW.zy:vW.xz)*330.); float sh=h12(sg); if(sh>.9955){ float tw=.5+.5*sin(sh*9000.+dot(uCam,vec3(41.,37.,29.))*1.7); totalEmissiveRadiance+=uSunCol*gSun*saturate(dot(rkN,uSunDir)+.1)*smoothstep(.90,1.,tw)*smoothstep(6.,2.5,spD)*(1.-saturate(vRk.y))*.32; } }', // mica that winks as you move
     ao: 'float ambientOcclusion=rkAO; reflectedLight.indirectDiffuse*=ambientOcclusion; reflectedLight.indirectSpecular*=ambientOcclusion*ambientOcclusion; reflectedLight.directDiffuse*=mix(1.,ambientOcclusion,.35);',
   });
 }
+/** 1 shows the close-up rock, 0 only the surveyed face; between, they dissolve */
+export const rockDetail = { value: 1 };
 export const rockHole = { value: new THREE.Vector4(0, 0, 0, 0) };

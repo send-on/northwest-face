@@ -1,7 +1,7 @@
 const TIERS = {
   ultra: { name: 'Ultra', pr: 1.75, msaa: 4, clouds: 2048, cloudTiles: 16, cloudSteps: 80, cloudPeriod: 24, env: 256, aniso: 8, rockTex: 2048, fogSteps: 26, fogScale: 0.5, aoScale: 0.5, aoTaps: 12, bloom: 7, shadow: 4096, shade: 1024, terrain: 1.0, face: 1.5, wall: 0.024, trees: 26000, motes: 900, body: 1 },
   high: { name: 'High', pr: 1.35, msaa: 4, clouds: 2048, cloudTiles: 16, cloudSteps: 64, cloudPeriod: 28, env: 256, aniso: 8, rockTex: 1024, fogSteps: 18, fogScale: 0.5, aoScale: 0.5, aoTaps: 10, bloom: 6, shadow: 2048, shade: 1024, terrain: 0.8, face: 2, wall: 0.03, trees: 17000, motes: 600, body: 1 },
-  medium: { name: 'Medium', pr: 1.1, msaa: 2, clouds: 1024, cloudTiles: 8, cloudSteps: 48, cloudPeriod: 30, env: 128, aniso: 4, rockTex: 1024, fogSteps: 12, fogScale: 0.4, aoScale: 0.5, aoTaps: 7, bloom: 5, shadow: 2048, shade: 512, terrain: 0.55, face: 3, wall: 0.042, trees: 9000, motes: 350, body: 1, lite: 1 },
+  medium: { name: 'Medium', pr: 1.1, msaa: 2, clouds: 1536, cloudTiles: 12, cloudSteps: 48, cloudPeriod: 30, env: 128, aniso: 4, rockTex: 1024, fogSteps: 12, fogScale: 0.4, aoScale: 0.5, aoTaps: 7, bloom: 5, shadow: 2048, shade: 512, terrain: 0.55, face: 3, wall: 0.042, trees: 9000, motes: 350, body: 1, lite: 1 },
   low: { name: 'Low', pr: 0.9, msaa: 0, clouds: 1024, cloudTiles: 8, cloudSteps: 36, cloudPeriod: 32, env: 128, aniso: 2, rockTex: 512, fogSteps: 8, fogScale: 0.33, aoScale: 0, aoTaps: 0, bloom: 4, shadow: 1024, shade: 512, terrain: 0.4, face: 4, wall: 0.06, trees: 4500, motes: 180, body: 2, lite: 1 },
 };
 export const ORDER = ['low', 'medium', 'high', 'ultra'];
