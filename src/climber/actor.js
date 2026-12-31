@@ -49,6 +49,7 @@ export class Actor {
   }
 
   update(dt) {
+    this.rig.wall = null; this.rig.snapKnee = this.snap;
     this.t += dt; const u = this.body.u; this.blink -= dt; if (this.blink < -0.13) this.blink = 1.6 + Math.random() * 3.6; u.uBlink.value = this.blink < 0 ? 1 - Math.abs(this.blink + 0.065) / 0.065 : 0;
     if (this.mode === 'climb') this.climbing(dt); else if (this.mode === 'stand') this.standing(dt);
     const g = this.rig; g.wind.copy(this.wind); g.breath = this.t * mix(1.5, 4.6, this.tired || 0); g.update(Math.min(dt, 0.05));
@@ -56,6 +57,7 @@ export class Actor {
   }
 
   climbing(dt) {
+    if (!this.c.inChimney) this.rig.wall = (this.wallAt ||= (x, y) => this.W.shape(x - this.o.x, y - this.o.y, false));
     const c = this.c, S = c.L, rig = this.rig, H = this.H, o = this.o, hu = c.hip.u, hv = c.hip.v; this.tired = clamp((Math.max(S.LH.pump, S.RH.pump) - 30) / 60); const inCh = c.inChimney ? 1 : 0; this.chim += (inCh - this.chim) * (this.snap ? 1 : damp(5, dt)); const ch = ss(0, 1, this.chim) * (c.sec.chimney ? 1 - ss(c.sec.chimney.v1 - 1.5, c.sec.chimney.v1 - 0.5, hv) : 1), slab = ss(0.18, 0.36, this.lean), stand = c.standing() ? 1 : 0; this.std = this.snap ? stand : (this.std || 0) + (stand - (this.std || 0)) * damp(6, dt);
     if (c.state === 'fall') return this.falling(dt); if (c.state === 'top') return this.topping(dt);
     // how far the hips hang from the rock
