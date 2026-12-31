@@ -28,7 +28,9 @@ export class UI {
   touch() { return document.documentElement.classList.contains('touch'); }
   fps(a, b) { const f = this.$('#fps'); f.hidden = a === null; if (a !== null) { f.firstChild.textContent = a; f.lastChild.textContent = b; } }
   loading(p, t) { const l = this.$('#load'); if (p === null) { l.classList.add('gone'); setTimeout(() => l.remove(), 1100); return; } l.querySelector('s').style.width = `${Math.round(p * 100)}%`; l.querySelector('span').textContent = t || ''; }
-  show(html, cls = '') { this.scr.className = cls; this.scr.innerHTML = html; this.scr.hidden = false; const f = this.scr.querySelector('[autofocus],.go'); if (f && !this.touch()) f.focus({ preventScroll: true }); return this.scr; }
+  /** Realistic or Hand-painted, on every screen where the view shows behind */
+  look(v) { this.lookV = v ? 1 : 0; this.scr.querySelectorAll('[data-k=look] [data-v]').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.v === this.lookV)); }
+  show(html, cls = '') { this.scr.className = cls; this.scr.innerHTML = html; this.scr.hidden = false; if (['title', 'select', 'maker', 'pause', 'settings'].includes(cls)) { const d = document.createElement('div'); d.className = 'seg look'; d.dataset.k = 'look'; d.setAttribute('role', 'group'); d.setAttribute('aria-label', 'Look'); d.innerHTML = '<button type="button" data-v="0">Realistic</button><button type="button" data-v="1">Hand-painted</button>'; d.onclick = (e) => { const b = e.target.closest('[data-v]'); if (b && +b.dataset.v !== this.lookV) { this.look(+b.dataset.v); this.g.pickLook?.(+b.dataset.v); if (cls === 'settings' || cls === 'pause') { this.scr.classList.remove('peek'); void this.scr.offsetWidth; this.scr.classList.add('peek'); } } }; this.scr.append(d); this.look(this.lookV); } const f = this.scr.querySelector('[autofocus],.go'); if (f && !this.touch()) f.focus({ preventScroll: true }); return this.scr; }
   hide() { this.scr.hidden = true; this.scr.innerHTML = ''; }
   on(q, fn) { this.scr.querySelectorAll(q).forEach((b) => (b.onclick = (e) => fn(b, e))); }
 

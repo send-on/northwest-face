@@ -39,6 +39,10 @@ One object, `GraphicsSettings` in `src/gfx/quality.js`, holds every number. Sett
 
 Phones start on Performance, and the weaker ones on a lighter form of it (`light`: 1024 shadows, no occlusion or blur). When frames drop under 54 a second the game lowers the resolution, then gives up blur, reflections and contact shade in turn. The speed readout in Settings shows what it is doing.
 
+## Two looks
+
+Realistic, or Hand-painted: gouache mountains, big cumulus and the same climbers drawn with bright eyes and pointed hair. The switch is on the title, climber, pause and settings screens, works in the middle of a move, and is remembered. `?look=painted` opens in it. `src/gfx/paint.js` holds a second set of materials for the same world and `src/climber/toon.js` the drawn heads; the game underneath is untouched.
+
 ## How it is built
 
 - `src/world` the survey terrain, the face, and nine close-up stretches sculpted as a function in a worker

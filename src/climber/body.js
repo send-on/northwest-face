@@ -1,6 +1,7 @@
 import { world } from '../fresh.js';
 import * as THREE from 'three';
 import { looks, patch } from '../gfx/common.js';
+import { toonBody, toonFace, toonHair, drawHead } from './toon.js';
 const v3 = (a) => new THREE.Vector3(...a);
 async function inflate(u8) { return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()); }
 const cache = new Map();
@@ -10,7 +11,7 @@ const once = (k, f) => { if (cache.has(k)) return cache.get(k); const p = f(); c
 export function loadBody(key, lod) {
   const url = world(`climber-${key}-${lod}.bin`); return once(url, async () => {
     const face = once(`face-${key}`, () => picture(world(`face-${key}.jpg`))), cloth = once(`cloth-${key}`, () => picture(world(`cloth-${key}.jpg`)));
-    const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status); const buf = new Uint8Array(await r.arrayBuffer()), hl = new DataView(buf.buffer).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(buf.subarray(4, 4 + hl))); h.geo = {};
+    const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status); const buf = new Uint8Array(await r.arrayBuffer()), hl = new DataView(buf.buffer).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(buf.subarray(4, 4 + hl))); h.geo = {}; h.key2 = key[1];
     await Promise.all(h.meshes.map(async (m) => {
       const raw = await inflate(buf.subarray(4 + hl + m.off, 4 + hl + m.off + m.len)), n = m.n, i16 = (o, i) => ((raw[o * n + i] | (raw[(o + 1) * n + i] << 8)) << 16) >> 16, g = new THREE.BufferGeometry(), B = THREE.BufferAttribute;
       const pos = new Float32Array(n * 3), nor = new Int8Array(n * 4), id = new Uint8Array(n * 4), si = new Uint8Array(n * 4), sw = new Uint8Array(n * 4), uv = new Uint16Array(n * 2);
@@ -69,7 +70,7 @@ function climberMaterial(h) {
       if(vId>3.5&&vId<4.5){ vec3 q0=dFdx(-vViewPosition),q1=dFdy(-vViewPosition); vec2 a=dFdx(vCu),b=dFdy(vCu); float dt=a.x*b.y-b.x*a.y; vec3 T=(q1*a.x-q0*b.x)*sign(dt); T=T-normal*dot(T,normal); T*=inversesqrt(max(dot(T,T),1e-20)); float tw=clamp(T.y*5.,-1.,1.); T=normalize(T+gBump*.2*tw+1e-5); vec3 H=normalize(sv+geometryViewDir); float tb=dot(normalize(T+normal*.16*tw),H); float s2=pow(sqrt(max(1.-tb*tb,0.)),30.); float sh=saturate(nl*.7+.35)*mix(.3,1.,vAx.y); reflectedLight.directSpecular+=gKey*sh*(s2*(uHair*.75+.0020)); vec3 Hu=normalize(normalize((viewMatrix*vec4(0.,.9,.35,0.)).xyz)+geometryViewDir); float tu=dot(T,Hu); reflectedLight.indirectSpecular+=uAmb*(pow(sqrt(max(1.-tu*tu,0.)),40.)*.030)*mix(.2,1.,vAx.y); }`,
   });
   const pre = m.onBeforeCompile; m.onBeforeCompile = (s) => { pre(s); s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal=normalize(objectNormal+aBn.xyz*2.*uBlink+aSn.xyz*2.*uSmile);').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed+=(aBl.xyz*uBlink+aSl.xyz*uSmile)*.546117;'); };
-  m.userData.u = u; m.userData.coat = true; m.clearcoat = looks.coat; return m;
+  Object.assign(u, { uGaze: { value: new THREE.Vector2() }, uTired: u.uSweat, uJaw: { value: new THREE.Vector2(9, 0) } }); m.userData.paint = toonBody; m.userData.u = u; m.userData.coat = true; m.clearcoat = looks.coat; return m;
 }
 
 export class Body {
@@ -77,17 +78,19 @@ export class Body {
     this.h = h; this.J = {}; for (const k in h.J) if (Array.isArray(h.J[k])) this.J[k] = v3(h.J[k]); this.group = new THREE.Group(); this.bones = h.bones.map((n) => { const b = new THREE.Bone(); b.name = n; b.matrixAutoUpdate = false; b.matrixWorldAutoUpdate = false; return b; }); this.B = Object.fromEntries(this.bones.map((b) => [b.name, b]));
     this.bind = this.bones.map((b) => this.J[b.name] || new THREE.Vector3());
     const inv = this.bind.map((p) => new THREE.Matrix4().makeTranslation(-p.x, -p.y, -p.z)); this.bind.forEach((p, i) => this.bones[i].matrixWorld.makeTranslation(p.x, p.y, p.z)); this.skeleton = new THREE.Skeleton(this.bones, inv); this.mat = climberMaterial(h); this.u = this.mat.userData.u; this.parts = {};
-    for (const n of ['body', 'head']) this.part(n); this.setHair(hair); this.gear();
+    for (const n of ['body', 'head']) this.part(n); this.parts.head.userData.look = 'real'; this.setHair(hair); this.gear(); this.group.userData.onPaint = () => this.drawn();
   }
   part(n) { const m = new THREE.SkinnedMesh(this.h.geo[n], this.mat); m.bindMode = 'detached'; m.bind(this.skeleton, new THREE.Matrix4()); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; this.group.add(m); this.parts[n] = m; return m; }
-  setHair(k) { if (this.hair) this.group.remove(this.hair); this.hair = this.h.geo[k] ? this.part(k) : null; this.hairKind = k; }
+  setHair(k) { if (this.hair) this.group.remove(this.hair); this.hair = this.h.geo[k] ? this.part(k) : null; if (this.hair) this.hair.userData.look = 'real'; this.hairKind = k; }
+  /** the drawn head for the hand-painted look, made the first time it is wanted */
+  drawn() { if (this.drawnHair === this.hairKind) return; const d = drawHead(this.h, this.hairKind); this.u.uJaw.value.set(...d.jaw); const mk = (g, m) => { const q = new THREE.SkinnedMesh(g, m); q.bindMode = 'detached'; q.bind(this.skeleton, new THREE.Matrix4()); q.frustumCulled = false; q.castShadow = true; q.matrixAutoUpdate = false; q.userData.look = 'painted'; this.group.add(q); return q; }; this.dFace ||= mk(d.face, toonFace(this.u)); if (this.dHair) this.dHair.geometry = d.hair; else this.dHair = mk(d.hair, toonHair(this.u)); this.drawnHair = this.hairKind; }
   /** colours are ordinary sRGB hex */
-  dress(o) { const m = { skin: 'uSkin', shirt: 'uShirt', trim: 'uTrim', pants: 'uPants', shoe: 'uShoe', hairColor: 'uHair', lip: 'uLip', neck: 'uNeck', accent: 'uAccent', sole: 'uSole', iris: 'uIris' }; for (const k in m) if (o[k]) this.u[m[k]].value.set(o[k]); this.bag.material.color.set(o.trim); { const s = this.u.uSkin.value, k = Math.min(1, Math.max(0, 1 - (s.r + s.g + s.b) / 0.75)); this.u.uLip.value.lerp(new THREE.Color(s.r * 1.25, s.g * 0.85, s.b * 0.9), k * 0.75); } }
+  dress(o) { const m = { skin: 'uSkin', shirt: 'uShirt', trim: 'uTrim', pants: 'uPants', shoe: 'uShoe', hairColor: 'uHair', lip: 'uLip', neck: 'uNeck', accent: 'uAccent', sole: 'uSole', iris: 'uIris' }; for (const k in m) if (o[k]) this.u[m[k]].value.set(o[k]); this.bagColor.set(o.trim); { const s = this.u.uSkin.value, k = Math.min(1, Math.max(0, 1 - (s.r + s.g + s.b) / 0.75)); this.u.uLip.value.lerp(new THREE.Color(s.r * 1.25, s.g * 0.85, s.b * 0.9), k * 0.75); } }
   /** chalk bag, belt and brush: small multi-part props that ride on the hips */
   gear() {
     const H = this.h.H, g = (this.kit = new THREE.Group()); g.matrixAutoUpdate = false; const std = (o) => patch(new THREE.MeshPhysicalMaterial(o), { key: 'gear', shadeOffset: '+vec3(0.,0.,7.)' }); const add = (geo, mat, p, r = [0, 0, 0], s = [1, 1, 1]) => { const m = new THREE.Mesh(geo, mat); m.position.set(...p); m.rotation.set(...r); m.scale.set(...s); m.castShadow = m.receiveShadow = true; g.add(m); return m; };
     const prof = [[0.001, 0], [0.034, 0.002], [0.043, 0.012], [0.047, 0.05], [0.0475, 0.098], [0.051, 0.103], [0.051, 0.112], [0.046, 0.115], [0.041, 0.112], [0.039, 0.095], [0.036, 0.04], [0.001, 0.034]].map((p) => new THREE.Vector2(...p)), cloth = std({ color: 0x884422, roughness: 0.88, sheen: 0.5 }), dark = std({ color: 0x15161a, roughness: 0.7 }), chalk = std({ color: 0xf2f2f0, roughness: 1 }), metal = std({ color: 0xb8bcc4, roughness: 0.26, metalness: 1, clearcoat: 0.5 }), wood = std({ color: 0x8a6239, roughness: 0.45, clearcoat: 0.6 });
-    const [by, rx, rz, cz] = this.h.belt, z = cz + rz + 0.004, y = by - 0.056; this.bag = add(new THREE.LatheGeometry(prof, 28), cloth, [0, y - 0.055, z + 0.026], [0.16, 0, 0]); add(new THREE.CylinderGeometry(0.040, 0.038, 0.012, 20), chalk, [0, y + 0.036, z + 0.040], [0.16, 0, 0]); add(new THREE.TorusGeometry(0.0495, 0.0045, 8, 32), dark, [0, y + 0.052, z + 0.043], [Math.PI / 2 + 0.16, 0, 0]);
+    const [by, rx, rz, cz] = this.h.belt, z = cz + rz + 0.004, y = by - 0.056; this.bagColor = cloth.color; add(new THREE.LatheGeometry(prof, 28), cloth, [0, y - 0.055, z + 0.026], [0.16, 0, 0]); add(new THREE.CylinderGeometry(0.040, 0.038, 0.012, 20), chalk, [0, y + 0.036, z + 0.040], [0.16, 0, 0]); add(new THREE.TorusGeometry(0.0495, 0.0045, 8, 32), dark, [0, y + 0.052, z + 0.043], [Math.PI / 2 + 0.16, 0, 0]);
     add(new THREE.TorusGeometry(1, 0.05, 8, 48), dark, [0, by, cz], [Math.PI / 2, 0, 0], [rx + 0.004, rz + 0.004, 0.17]); add(new THREE.CapsuleGeometry(0.006, 0.085, 4, 8), wood, [0.045, y, z + 0.052], [0.2, 0, 0.12]); add(new THREE.BoxGeometry(0.017, 0.030, 0.014), dark, [0.040, y + 0.062, z + 0.062], [0.2, 0, 0.12]); add(new THREE.BoxGeometry(0.024, 0.017, 0.007), metal, [-0.03, by, cz - rz - 0.004]); this.group.add(g);
   }
 }

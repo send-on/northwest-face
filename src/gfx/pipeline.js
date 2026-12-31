@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { U, pass, draw, rt } from './common.js';
+import { paperPass } from './paint.js';
 
 /** Shared by the passes that read depth: the point behind a pixel, and which way the surface there faces, both in view space. */
 const SEE = `uniform sampler2D uDp; uniform mat4 uPInv,uP; uniform vec2 uPx;
@@ -69,14 +70,14 @@ export class Pipeline {
         float d=min(d1,d2),off=((d1<d2?e1:e2)<0.)!=(m-av<0.)?.5-d/(d1+d2):0.; float sub=saturate(abs((2.*(n+s+e+w)+ne+nw+se+sw)/12.-m)/k); sub=sub*sub*(3.-2.*sub); off=max(off,sub*sub*.6); o=vec4(textureLod(uC,vUv+st*off,0.).rgb,1.); }`, { uC: { value: null }, uPx: { value: new THREE.Vector2() } }) : null;
   }
   /** 0 full picture; 1 no air, shade or glow; 2 also no smoothed edges and no cast shadows; 3 also plain 8-bit colour */
-  setSafe(k) { this.safe = k; if (k > 1) { this.q.msaa = 0; if (this.r.shadowMap.enabled) { this.r.shadowMap.enabled = false; this.scene.traverse((o) => { for (const m of [o.material].flat()) if (m) m.needsUpdate = true; }); } } const { w, h, pr } = this.last || {}; this.W = 0; if (w) this.resize(w, h, pr); }
+  setSafe(k) { this.safe = k; if (k > 1) { this.q.msaa = 0; if (this.r.shadowMap.enabled) { this.r.shadowMap.enabled = false; this.scene.traverse((o) => { for (const m of [o.material, o.userData.real].flat()) if (m) m.needsUpdate = true; }); } } const { w, h, pr } = this.last || {}; this.W = 0; if (w) this.resize(w, h, pr); }
   /** Looks at a thumbnail of each step. Phones differ, and a black step should never be the end of the game. */
   look() {
     const r = this.r, N = 12, t = (this.tiny ||= rt(N, N, { type: THREE.UnsignedByteType })), buf = (this.tbuf ||= new Uint8Array(N * N * 4)), out = {};
     this.mLook ||= pass('uniform sampler2D uC; uniform float uA; void main(){ vec4 c=textureLod(uC,vUv,0.); float s=c.r+c.g+c.b; bool good=s<1e6&&s>-1e6; if(!good) c=vec4(0.); o=vec4(good?0.:1.,saturate(max(c.r,max(c.g,c.b))*2.),saturate(c.a),1.); }', { uC: { value: null } });
     const read = (m) => { draw(r, m, t); r.readRenderTargetPixels(t, 0, 0, N, N, buf); let a = 0, b = 0, c = 0; for (let i = 0; i < buf.length; i += 4) { a += buf[i]; b += buf[i + 1]; c += buf[i + 2]; } const k = 1 / (N * N * 255); return [a * k, b * k, c * k]; };
     const see = (n, x) => { this.mLook.uniforms.uC.value = x.texture; const [bad, lum, al] = read(this.mLook); out[n] = bad > 0.25 ? 'broken' : n === 'mirror' || n === 'glow' ? 'ok' : n === 'air' ? (al < 0.02 && lum < 0.02 ? 'dark' : 'ok') : lum < 0.004 ? 'dark' : 'ok'; };
-    see('scene', this.A); if (!this.safe) { if (this.mAO && !this.off.shade) see('shade', this.O2); if (this.mSSR && !this.off.mirror) see('mirror', this.R2); if (!this.off.eye) see('eye', this.eye[0]); see('air', this.F2); see('mix', this.C); see('glow', this.bl[0]); } see('sky', { texture: U.uSky.value }); const f = read(this.mFinal), l = (f[0] + f[1] + f[2]) / 3; out.screen = l < 0.012 ? 'dark' : 'ok'; r.setRenderTarget(null); return out;
+    see('scene', this.A); if (!this.safe && !this.painted) { if (this.mAO && !this.off.shade) see('shade', this.O2); if (this.mSSR && !this.off.mirror) see('mirror', this.R2); if (!this.off.eye) see('eye', this.eye[0]); see('air', this.F2); see('mix', this.C); see('glow', this.bl[0]); } if (!this.painted) see('sky', { texture: U.uSky.value }); const f = read(this.painted && this.mPaper ? this.mPaper : this.mFinal), l = (f[0] + f[1] + f[2]) / 3; out.screen = l < 0.012 ? 'dark' : 'ok'; r.setRenderTarget(null); return out;
   }
   resize(w, h, pr) {
     this.last = { w, h, pr };
@@ -91,8 +92,10 @@ export class Pipeline {
   }
   render(cam, sun, strain = 0) {
     const r = this.r; r.autoClear = false; r.info.reset(); cam.updateMatrixWorld(); U.uViewInv.value.copy(cam.matrixWorld); cam.getWorldPosition(U.uCam.value);
+    { const sh = sun.shadow.map, l = this.lamp; if (this.painted) { l.uLocal.value = sh && r.shadowMap.enabled ? 1 : 0; if (sh) { l.uLs.value = sh.depthTexture; l.uLm.value.copy(sun.shadow.matrix); } } }
     r.setRenderTarget(this.A); r.clear(true, true, false); r.render(this.scene, cam);
     if (this.brk) this.sabotage('scene');
+    if (this.painted) return this.renderPaint(cam);
     if (this.safe) { const n = this.mFinal.uniforms, x = this.fx; n.uC.value = n.uB.value = this.A.texture; n.uEx.value = this.exposure; n.uVig.value = x.vig; n.uFade.value = x.fade; n.uWhite.value = x.white; n.uGlow.value = 0; n.uBlurK.value = 0; n.uTunnel.value = x.tunnel; n.uWarm.value = x.warm; n.uDof.value = n.uCa.value = 0; n.uAsp.value = this.W / this.H; draw(r, this.mFinal, null); if (this.over.children.length) { r.setRenderTarget(null); r.render(this.over, cam); } return; }
     const dp = this.A.depthTexture, off = this.off, sh = sun.shadow.map, l = this.lamp; this.uP.value.copy(cam.projectionMatrix); this.mFog.uniforms.uPInv.value.copy(cam.projectionMatrixInverse); l.uLocal.value = sh ? 1 : 0; if (sh) { l.uLs.value = sh.depthTexture; l.uLm.value.copy(sun.shadow.matrix); }
     const ao = this.mAO && strain < 3 && !off.shade, ref = this.mSSR && strain < 2 && !off.mirror; if (ao) { const u = this.mAO.uniforms; u.uDp.value = dp; u.uSunV.value.copy(U.uSunDir.value).transformDirection(cam.matrixWorldInverse); u.uPx.value.set(1 / this.O.width, 1 / this.O.height); draw(r, this.mAO, this.O); this.blur(this.O, this.O2, dp); if (this.brk) this.sabotage('shade'); }
@@ -106,7 +109,13 @@ export class Pipeline {
     const n = this.mFinal.uniforms, x = this.fx; n.uC.value = this.C.texture; n.uB.value = this.bl[0].texture; n.uEx.value = this.exposure; n.uVig.value = x.vig; n.uFade.value = x.fade; n.uWhite.value = x.white; n.uBlurK.value = x.blur; n.uTunnel.value = x.tunnel; n.uWarm.value = x.warm; n.uE.value = this.eye[0].texture; n.uGlow.value = 0.11; n.uBok.value = Math.max(0.7, this.H / 900); n.uDof.value = strain ? 0 : x.dof; n.uFocus.value = x.focus; n.uCa.value = x.ca; n.uAsp.value = this.W / this.H; n.uPx.value.set(1 / this.W, 1 / this.H); const L = this.mEdge && this.L; draw(r, this.mFinal, L || null); if (L) { const e = this.mEdge.uniforms; e.uC.value = L.texture; e.uPx.value.set(1 / this.W, 1 / this.H); draw(r, this.mEdge, null); }
     if (this.over.children.length) { r.setRenderTarget(null); r.render(this.over, cam); }
   }
-  dispose() { for (const m of [this.mAO, this.mSSR, this.mFog, this.mBlur, this.mComp, this.mLum, this.mEye, this.mDown, this.mUp, this.mFinal, this.mEdge, this.mLook]) m?.dispose(); for (const t of [this.A, this.C, this.F, this.F2, this.O, this.O2, this.R, this.R2, this.L, this.lum, ...(this.eye || []), ...(this.bl || [])]) t?.dispose(); }
+  /** the hand-painted look needs no film stage: a soft glow, a brown line round near things, and paper */
+  renderPaint(cam) {
+    const r = this.r, x = this.fx, n = (this.mPaper ||= paperPass()).uniforms, glow = !this.safe && this.bl.length; if (glow) { let src = this.A; const dn = this.mDown.uniforms, up = this.mUp.uniforms; this.bl.forEach((t, i) => { dn.uC.value = src.texture; dn.uPx.value.set(1 / src.width, 1 / src.height); dn.uFirst.value = i ? 0 : 1; dn.uE.value = null; dn.uEx.value = 1; draw(r, this.mDown, t); src = t; }); for (let i = this.bl.length - 1; i > 0; i--) { up.uC.value = this.bl[i].texture; up.uPx.value.set(1 / this.bl[i].width, 1 / this.bl[i].height); draw(r, this.mUp, this.bl[i - 1]); } }
+    n.uC.value = this.A.texture; n.uB.value = glow ? this.bl[0].texture : null; n.uGlow.value = glow ? 0.05 : 0; n.uDp.value = this.A.depthTexture; n.uPx.value.set(1 / this.W, 1 / this.H); n.uInk.value = this.safe ? 0 : Math.max(1, this.H / 1000); n.uVig.value = x.vig; n.uFade.value = x.fade; n.uWhite.value = x.white; n.uTunnel.value = x.tunnel; n.uBlurK.value = x.blur; n.uAsp.value = this.W / this.H;
+    const L = this.mEdge && this.L; draw(r, this.mPaper, L || null); if (L) { const e = this.mEdge.uniforms; e.uC.value = L.texture; e.uPx.value.set(1 / this.W, 1 / this.H); draw(r, this.mEdge, null); } if (this.over.children.length) { r.setRenderTarget(null); r.render(this.over, cam); }
+  }
+  dispose() { for (const m of [this.mPaper, this.mAO, this.mSSR, this.mFog, this.mBlur, this.mComp, this.mLum, this.mEye, this.mDown, this.mUp, this.mFinal, this.mEdge, this.mLook]) m?.dispose(); for (const t of [this.A, this.C, this.F, this.F2, this.O, this.O2, this.R, this.R2, this.L, this.lum, ...(this.eye || []), ...(this.bl || [])]) t?.dispose(); }
   /** ?break=air, shade, mirror, eye, scene or half pretends that a step fails, to try the way out */
   sabotage(at) { const b = this.brk, hit = at === 'air' || at === 'shade' || at === 'mirror' || at === 'eye' ? b === at : b === 'scene' ? !(this.safe > 1) : b === 'half' ? !(this.safe > 2) : false; if (!hit) return; const r = this.r; r.setRenderTarget({ air: this.F2, shade: this.O2, mirror: this.R2, eye: this.eye?.[0] }[at] || this.A); r.setClearColor(at === 'mirror' ? new THREE.Color(1e8, 1e8, 1e8) : 0, 0); r.clear(true, false, false); }
   blur(a, b, dp) { const u = this.mBlur.uniforms; u.uC.value = a.texture; u.uDp.value = dp; u.uPx.value.set(1 / a.width, 1 / a.height); draw(this.r, this.mBlur, b); }

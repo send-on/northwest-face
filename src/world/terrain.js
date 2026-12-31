@@ -56,7 +56,7 @@ export class Terrain {
             col+=a*vg*uSunCol*sun*pow(max(dot(rd,uSunDir),0.),6.)*.10; float wet=uL.w<2.5?smoothstep(.022,.010,dot(c,vec3(.33)))*step(veg,.12)*smoothstep(.985,.998,n.y):0.; col=mix(col,skyCol(reflect(rd,vec3(0.,1.,0.)))*.55,wet*.8);
             o=vec4(col*(1.+uFlash*1.5),wet*.9); }`,
       });
-      const m = new THREE.Mesh(gi, mat); m.frustumCulled = false; m.matrixAutoUpdate = false; this.group.add(m); this.levels.push({ m, ia, h, cx, cz, size, l, res });
+      mat.userData.paint = 'ground'; const m = new THREE.Mesh(gi, mat); m.frustumCulled = false; m.matrixAutoUpdate = false; this.group.add(m); this.levels.push({ m, ia, h, cx, cz, size, l, res });
     }
   }
   heightAt(x, z) {

@@ -63,7 +63,7 @@ export class Sky {
       vertexShader: 'out vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position*100.,1.); gl_Position=p.xyww; }',
       fragmentShader: `${COMMON}\nin vec3 vD; layout(location=0) out vec4 o;\n${DOME}\nvoid main(){ o=vec4(dome(normalize(vD),true),0.); }`,
     }));
-    this.dome.frustumCulled = false; this.dome.renderOrder = 10;
+    this.dome.material.userData.paint = 'dome'; this.dome.frustumCulled = false; this.dome.renderOrder = 10;
     // What a climber on the wall is lit by: sky above, sunlit valley below, pale rock behind.
     this.envU = { uWallVis: { value: 1 } };
     this.envScene.add(new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), new THREE.ShaderMaterial({

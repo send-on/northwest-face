@@ -51,7 +51,7 @@ export class Actor {
   update(dt) {
     this.rig.wall = null; this.rig.snapKnee = this.snap;
     this.t += dt; const u = this.body.u; this.blink -= dt; if (this.blink < -0.13) this.blink = 1.6 + Math.random() * 3.6; const lid = this.blink < 0 ? 1 - Math.abs(this.blink + 0.065) / 0.065 : 0; this.jump = (this.jump ?? 1) - dt; if (this.jump < 0) { this.jump = 0.5 + Math.random() * 2.2; this.eyeT = [(Math.random() - 0.5) * 0.16, (Math.random() - 0.5) * 0.09]; } if (this.eyeT) { const g = this.rig.eyes, e = damp(38, dt); g.x += (this.eyeT[0] - g.x) * e; g.y += (this.eyeT[1] - g.y) * e; }
-    const glad = this.mode === 'stand' ? (this.cheer ? 1 : 0.42 + 0.24 * Math.sin(this.t * 0.37 + this.H * 9)) : this.c?.state === 'top' ? 0.9 : mix(0.16, 0, this.tired || 0); this.glad = (this.glad ?? glad) + (glad - (this.glad ?? glad)) * damp(1.8, dt); u.uSmile.value = this.glad;
+    const glad = this.mode === 'stand' ? (this.cheer ? 1 : 0.42 + 0.24 * Math.sin(this.t * 0.37 + this.H * 9)) : this.c?.state === 'top' ? 0.9 : mix(0.16, 0, this.tired || 0); this.glad = (this.glad ?? glad) + (glad - (this.glad ?? glad)) * damp(1.8, dt); u.uSmile.value = this.glad; u.uGaze.value.set(-this.rig.eyes.x * 5, this.rig.eyes.y * 5);
     if (this.mode === 'climb') this.climbing(dt); else if (this.mode === 'stand') this.standing(dt);
     const g = this.rig; g.wind.copy(this.wind); g.breath = this.t * mix(1.5, 4.6, this.tired || 0); g.update(Math.min(dt, 0.05)); u.uBlink.value = Math.max(lid, this.rig.lidDrop || 0, 0.07 * (this.tired || 0));
     u.uChalkL.value = this.chalk.L; u.uChalkR.value = this.chalk.R; u.uSweat.value = this.tired || 0; this.snap = false;
