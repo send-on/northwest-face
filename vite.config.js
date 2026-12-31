@@ -1,8 +1,8 @@
 import { defineConfig } from 'vite';
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, renameSync } from 'node:fs';
-// Link previews need absolute addresses; Vercel tells the build which one it will be served from.
-const host = process.env.VERCEL_PROJECT_PRODUCTION_URL || 'localhost:4173';
+// Link previews need absolute addresses: each edition's own, which keeps working whatever other names point at it.
+const host = process.env.VERCEL ? (process.env.VITE_EDITION === 'open' ? 'breakfast-lunch-and-dinner-solo.vercel.app' : 'breakfast-lunch-and-dinner.vercel.app') : 'localhost:4173';
 // World and climber files carry a fingerprint of their contents in their names, so a browser can never pair an old one with new code.
 const print = Object.fromEntries(readdirSync('public/world').map((f) => [f, f.replace(/(\.\w+)$/, `.${createHash('sha256').update(readFileSync(`public/world/${f}`)).digest('hex').slice(0, 10)}$1`)]));
 let build = false, dir = 'dist';
