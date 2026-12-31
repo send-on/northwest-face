@@ -14,6 +14,10 @@ A free solo climbing game on the real Northwest Face of Half Dome, Yosemite. Pic
 | Move a foot | Shift + Space | Tap a foothold in a chimney |
 | Look around | Drag, or V | Drag on the right |
 
+## Auto play
+
+The button on the title and under the pause button hands the climb to the game (`src/game/auto.js`): it takes the same holds you would be shown, at a climber's pace, and films itself. A tap, the button or any climbing key gives it back on the spot. What it climbs is never saved and never counts as yours.
+
 ## Run it
 
 ```sh
