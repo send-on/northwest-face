@@ -6,6 +6,13 @@ export const TECH = {
 };
 export const WHY = { pump: ['Your forearms gave out.', 'Rest when you have a good hold. Shaking out each arm brings the strength back.'], grip: ['Your hand slipped.', 'Hold the move and let go when the ring turns gold. The hold sets firm.'], feet: ['Your feet cut loose.', 'Keep your weight over your feet and take shorter reaches.'], swing: ['You swung off like a door.', 'Flag a foot or drop a knee before a long sideways reach.'] };
 export const COACH = {
-  move: ['Tap a ringed hold, or press <b>Move</b>.', 'Press <kbd>Space</kbd> to reach for the ringed hold.'], time: ['Keep your finger down. Let go when the ring meets the gold.', 'Keep <kbd>Space</kbd> down. Let go when the ring meets the gold.'], aim: ['Use the left side of the screen to aim somewhere else.', 'Aim with <kbd>W A S D</kbd>, or click any hold.'], rest: ['Arms burning. Tap <b>Rest</b> to shake them out.', 'Arms burning. Press <kbd>R</kbd> to shake them out.'],
+  move: ['Tap a ringed hold, or press <b>Reach</b>.', 'Press <kbd>Space</kbd> to reach for the ringed hold.'], time: ['Keep your finger down. Let go when the ring meets the gold.', 'Keep <kbd>Space</kbd> down. Let go when the ring meets the gold.'], aim: ['Drag the <b>Aim</b> circle to pick a different hold.', 'Aim with <kbd>W A S D</kbd>, or click any hold.'], rest: ['Arms burning. Tap <b>Rest</b> to shake them out.', 'Arms burning. Press <kbd>R</kbd> to shake them out.'],
   flag: ['You would swing here. Tap <b>Flag</b> first.', 'You would swing here. Press <kbd>F</kbd> to flag a foot first.'], knee: ['A long way. Tap <b>Drop knee</b> to reach further.', 'A long way. Press <kbd>C</kbd> to drop a knee and reach further.'], stuck: ['Nothing that way. Your feet are stepping up.', 'Nothing that way. Your feet are stepping up.'], loose: ['That one is loose. Do not stay on it.', 'That one is loose. Do not stay on it.'],
 };
+/** simple play: what each step of the first climb says, by touch and by keyboard or mouse */
+export const TEACH = {
+  tap: ['Tap the glowing hold', 'Click the glowing hold, or press <kbd>Space</kbd>'], again: ['Great! Tap the next one', 'Great! Now the next one'], bar: ['Each move uses some <b>strength</b>. Keep going!', 'Each move uses some <b>strength</b>. Keep going!'],
+  rest: ['Tired arms! Tap <b>Rest</b>', 'Tired arms! Click <b>Rest</b>, or press <kbd>R</kbd>'], fill: ['Resting. Your strength is coming back', 'Resting. Your strength is coming back'], go: ['Ready! Climb to the ledge at the top', 'Ready! Climb to the ledge at the top'],
+  empty: ['No strength left! Tap <b>Rest</b> now', 'No strength left! Press <kbd>R</kbd> now'], feet: ['Stepping up for a better reach', 'Stepping up for a better reach'], loose: ['That rock is loose. Move on quickly!', 'That rock is loose. Move on quickly!'],
+};
+export const TIRED = ['You ran out of strength.', 'Tap Rest when the bar turns orange, and you can climb all day.'];
