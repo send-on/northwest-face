@@ -45,6 +45,8 @@ export async function plantForest(terrain, q, img) {
   }
   const mat = treeMaterial(), kinds = [conifer(9, 5, 3), conifer(7, 5, 9, 0.8), conifer(5, 4, 21)], M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = new THREE.Vector3(), P = new THREE.Vector3(), C = new THREE.Color();
   const lists = kinds.map((_, k) => spots.filter((s) => (Math.hypot(s[0] - 80, s[2]) < 700 ? (s[4] < 0.55 ? 0 : 1) : 2) === k));
-  lists.forEach((L, k) => { if (!L.length) return; const m = new THREE.InstancedMesh(kinds[k], mat, L.length); L.forEach(([x, y, z, h, r], i) => { E.set((r - 0.5) * 0.08, r * 40, (r - 0.5) * 0.06); Q.setFromEuler(E); const w = 0.85 + ((r * 7) % 1) * 0.5; M.compose(P.set(x, y - 0.6, z), Q, S.set(h * w, h, h * w)); m.setMatrixAt(i, M); const g = 0.75 + ((r * 13) % 1) * 0.6; m.setColorAt(i, C.setRGB(g * (0.95 + ((r * 5) % 1) * 0.3), g, g * 0.9)); }); m.frustumCulled = false; group.add(m); });
+  // planted in plots 700 m square, so the graphics card only hears about the ones in view
+  const plots = lists.flatMap((L, k) => { const by = new Map(); for (const t of L) { const id = `${Math.round(t[0] / 700)},${Math.round(t[2] / 700)}`; by.has(id) ? by.get(id).push(t) : by.set(id, [t]); } return [...by.values()].map((P) => [P, k]); });
+  plots.forEach(([L, k]) => { const m = new THREE.InstancedMesh(kinds[k], mat, L.length); L.forEach(([x, y, z, h, r], i) => { E.set((r - 0.5) * 0.08, r * 40, (r - 0.5) * 0.06); Q.setFromEuler(E); const w = 0.85 + ((r * 7) % 1) * 0.5; M.compose(P.set(x, y - 0.6, z), Q, S.set(h * w, h, h * w)); m.setMatrixAt(i, M); const g = 0.75 + ((r * 13) % 1) * 0.6; m.setColorAt(i, C.setRGB(g * (0.95 + ((r * 5) % 1) * 0.3), g, g * 0.9)); }); m.computeBoundingSphere(); group.add(m); });
   group.count = spots.length; return group;
 }

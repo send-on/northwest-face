@@ -1,3 +1,4 @@
+import { world } from '../fresh.js';
 import * as THREE from 'three';
 import { U, pass, draw, nap, looks } from './common.js';
 import { Sky } from './sky.js';
@@ -9,6 +10,7 @@ import { loadPack, loadImage } from '../world/pack.js';
 import { Terrain, LandShade } from '../world/terrain.js';
 import { Face } from '../world/face.js';
 import { plantForest } from '../world/trees.js';
+import { talus } from '../world/talus.js';
 
 /** A block of 3D noise for clouds, mist and dust: soft billows in red, sharper cells in green. */
 export function paintNoise(r, N) {
@@ -35,10 +37,10 @@ export class Engine {
   }
   async load(step) {
     const { q, r, scene } = this; paintNoise(r, q.id === 'light' ? 48 : 64); paintRock(r, q); await nap();
-    const pack = await loadPack('/world/world.bin', (p) => step(p * 0.5, 'Surveying the Sierra')); step(0.52, 'Raising Half Dome'); await nap();
+    const pack = await loadPack(world('world.bin'), (p) => step(p * 0.5, 'Surveying the Sierra')); step(0.52, 'Raising Half Dome'); await nap();
     this.terrain = new Terrain(pack, q); await this.terrain.load(q.aniso); scene.add(this.terrain.group); step(0.62, 'Raising Half Dome'); await nap();
     this.face = new Face(pack, q); scene.add(this.face.build()); for (const l of this.terrain.levels) l.m.material.uniforms.uHole.value = this.face.hole; await nap();
-    this.forest = await plantForest(this.terrain, q, await loadImage('/world/v1.jpg')); scene.add(this.forest); await nap();
+    this.forest = await plantForest(this.terrain, q, await loadImage(world('v1.jpg'))); scene.add(this.forest, (this.talus = talus(this.terrain, this.face, q))); await nap();
     this.shade = new LandShade(r, this.terrain, q.shade); this.sky = new Sky(r, q); scene.add(this.sky.dome);
     const { sun, rim, fill } = this.day; sun.castShadow = true; sun.shadow.mapSize.set(q.shadow, q.shadow); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.012; sun.shadow.radius = 2.2; Object.assign(sun.shadow.camera, { near: 5, far: 160, left: -11, right: 11, top: 11, bottom: -11 }); scene.add(sun, sun.target, rim, rim.target, fill);
     this.pipe = new Pipeline(r, q, scene); if (picture.safe) this.pipe.setSafe(picture.safe); step(0.68, 'Lighting the sky'); await nap();
@@ -63,7 +65,7 @@ export class Engine {
   frame(dt, raw = dt) {
     this.time += dt; this.frameN++; U.uTime.value = this.time; U.uCloudOff.value.addScaledVector(this.wind, dt * (1 + this.day.storm)); this.day.update(dt); this.sky.renderLut(); this.sky.clouds(dt); this.shade.update(false);
     this.envT += dt; if (this.day.stamp !== this.envStamp && this.envT > 1.2) this.relight();
-    this.terrain.update(this.cam); const L = this.day.sun, f = this.focus, g = 0.25; L.target.position.set(Math.round(f.x / g) * g, Math.round(f.y / g) * g, Math.round(f.z / g) * g); L.position.copy(L.target.position).addScaledVector(U.uSunDir.value, 80); L.target.updateMatrixWorld(); { const lo = 1 - Math.min(1, Math.max(0, (U.uSunDir.value.y - 0.04) / 0.2)); L.shadow.normalBias = 0.012 + 0.07 * lo * lo; L.shadow.radius = 2.2 + 3 * lo; } const R = this.day.rim; R.target.position.copy(L.target.position); R.position.copy(L.target.position).add(this.rimV ||= new THREE.Vector3(-30, 46, 9)); R.target.updateMatrixWorld(); R.intensity = 0.42 * this.day.close; // a cool edge from the open sky above
+    this.terrain.update(this.cam); { const p = this.cam.position; this.talus.visible = Math.hypot(p.x - 60, p.y + 10, p.z - 90) < (this.q.lite ? 420 : 900); } const L = this.day.sun, f = this.focus, g = 0.25; L.target.position.set(Math.round(f.x / g) * g, Math.round(f.y / g) * g, Math.round(f.z / g) * g); L.position.copy(L.target.position).addScaledVector(U.uSunDir.value, 80); L.target.updateMatrixWorld(); { const lo = 1 - Math.min(1, Math.max(0, (U.uSunDir.value.y - 0.04) / 0.2)); L.shadow.normalBias = 0.012 + 0.07 * lo * lo; L.shadow.radius = 2.2 + 3 * lo; } const R = this.day.rim; R.target.position.copy(L.target.position); R.position.copy(L.target.position).add(this.rimV ||= new THREE.Vector3(-30, 46, 9)); R.target.updateMatrixWorld(); R.intensity = 0.42 * this.day.close; // a cool edge from the open sky above
     this.r.shadowMap.needsUpdate = this.frameN < 4 || !(this.frameN % 2) || !(this.gov.strain > 2 || (this.q.lite && this.gov.strain));
     this.pipe.exposure = this.day.exposure * (this.exposureMul || 1); this.pipe.dt = dt; this.pipe.render(this.cam, L, this.gov.strain); this.check(); if (this.gov.tick(raw)) this.resize();
   }

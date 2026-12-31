@@ -1,3 +1,4 @@
+import { world } from '../fresh.js';
 import * as THREE from 'three';
 import { looks, patch } from '../gfx/common.js';
 const v3 = (a) => new THREE.Vector3(...a);
@@ -5,7 +6,7 @@ async function inflate(u8) { return new Uint8Array(await new Response(new Blob([
 const cache = new Map();
 /** Downloads one sculpted body. */
 export function loadBody(key, lod) {
-  const url = `/world/climber-${key}-${lod}.bin`; if (cache.has(url)) return cache.get(url);
+  const url = world(`climber-${key}-${lod}.bin`); if (cache.has(url)) return cache.get(url);
   const p = (async () => {
     const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status); const buf = new Uint8Array(await r.arrayBuffer()), hl = new DataView(buf.buffer).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(buf.subarray(4, 4 + hl))); h.geo = {};
     await Promise.all(h.meshes.map(async (m) => {
