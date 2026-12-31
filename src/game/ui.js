@@ -72,7 +72,7 @@ export class UI {
   /** simple or expert: which controls are on the screen at all */
   mode(simple) { this.simple = !!simple; this.root.classList.toggle('simple', this.simple); }
   /** a finger that shows where to press: a point on the rock, or a button */
-  finger(p) { const f = this.$('#finger'); if (!p) { f.hidden = true; return; } if (p.el) { const r = p.el.getBoundingClientRect(); p = { x: r.left + r.width / 2, y: r.top + r.height * 0.62 }; } f.hidden = false; f.style.transform = `translate(${Math.round(p.x)}px,${Math.round(p.y)}px)`; }
+  finger(p) { const f = this.$('#finger'); const down = !!p?.el; f.classList.toggle('down', down); this.hud.classList.toggle('lift', down); if (!p) { f.hidden = true; return; } if (p.el) { const r = p.el.getBoundingClientRect(); p = { x: r.left + r.width / 2, y: r.top + 12 }; } f.hidden = false; f.style.transform = `translate(${Math.round(p.x)}px,${Math.round(p.y)}px)`; }
   simpleHud(s) {
     const p = this.$('#power'); p.style.setProperty('--v', s.power.toFixed(3)); p.dataset.s = s.resting ? 'rest' : s.power < 0.2 ? 'low' : s.power < 0.42 ? 'mid' : 'ok'; p.classList.toggle('show', !!s.point);
     const b = this.$('#brest'), on = s.canRest || s.resting; b.hidden = !on; b.classList.toggle('need', s.power < 0.42 && !s.resting); const t = s.resting ? 'Climb on' : 'Rest'; if (b.lastElementChild.textContent !== t) b.lastElementChild.textContent = t;
