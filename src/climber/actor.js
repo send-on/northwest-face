@@ -1,16 +1,33 @@
 import * as THREE from 'three';
 import { Body, loadBody } from './body.js';
+import { reshape } from './shape.js';
 import { Rig, gripFor, clamp, ss, mix } from './pose.js';
 import { LIMBS } from '../game/climb.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), X1 = V(1, 0, 0), Q = () => new THREE.Quaternion(), EU = new THREE.Euler(), damp = (k, dt) => 1 - Math.exp(-k * dt);
 
+/**
+ * How each stands when there is nothing to climb: one hand waving, one at the hip, one behind the head, one fist up.
+ * p: where the palm is, f: where the fingers point, n: the way the back of the hand faces, pole: the elbow. In heights; x outward, y up, z behind.
+ */
+const HIP = { p: [0.093, 0.052, -0.012], f: [-0.35, -0.55, -0.75], n: [0.8, 0.2, 0.3], pole: [1, 0, 0.45], hip: 1 }, DOWN = { p: [0.136, 0.432, -0.030], f: [0.02, -1, -0.20], n: [0.92, 0, -0.30], pole: [0.30, -0.1, 0.9], grip: 'rest' };
+const POSE = {
+  f1: { hip: 0.9, tilt: 0.13, turn: 0.10, bob: 1, feet: [0.052, -0.062, 0.05, 0.060, -0.105, 0.24], R: { p: [0.150, 0.905, -0.085], f: [0.16, 1, -0.05], n: [0.05, 0, 1], pole: [0.8, -1, 0.15], wave: 1 }, L: HIP },
+  f2: { hip: -1.15, tilt: -0.06, turn: -0.22, feet: [0.050, -0.120, 0.16, 0.058, -0.058, 0.34], R: DOWN, L: HIP },
+  m1: { hip: 0.95, tilt: 0.07, turn: 0.16, feet: [0.066, -0.120, 0.30, 0.076, -0.070, 0.30], R: { p: [0.108, -0.022, -0.044], f: [-0.22, -0.95, -0.22], n: [0.90, 0.10, -0.25], pole: [0.75, 0, 0.8], grip: 'rest', hip: 1 }, L: { p: [0.018, 0.918, 0.078], f: [-0.92, 0.30, 0.0], n: [0.05, 0.25, 1], pole: [1, 0.75, -0.35], grip: 'rest', head: 1 } },
+  m2: { hip: -0.55, tilt: -0.05, turn: -0.12, feet: [0.112, -0.080, 0.32, 0.112, -0.100, 0.26], R: { p: [0.150, 0.835, -0.175], f: [-0.10, 0.95, -0.12], n: [0.45, 0.0, -1], pole: [0.65, -1, 0.10], grip: 'fist', pump: 1 }, L: HIP },
+};
+
 /** A climber you can see: reads the climbing model and turns it into a body on the rock. */
 export class Actor {
   constructor(who, h) {
-    this.who = who; this.body = new Body(h, who.hair); this.body.dress(who); this.rig = new Rig(this.body, who.H); this.group = this.body.group; this.H = who.H; this.t = Math.random() * 9; this.hip = V(); this.q = Q(); this.look = V(0, 0.4, -1); this.bend = V(); this.lp = {}; this.blink = 2; this.chalk = { L: 0.6, R: 0.6 }; this.chim = 0; this.sagZ = 0; this.v = V(); this.mode = 'climb'; this.wind = V(1, 0, 0.3);
+    this.who = who; this.h = h; this.body = this.real = new Body(h, who.hair); this.body.dress(who); this.rig = new Rig(this.body, who.H); this.group = new THREE.Group(); this.group.add(this.body.group); this.H = who.H; this.t = Math.random() * 9; this.hip = V(); this.q = Q(); this.look = V(0, 0.4, -1); this.bend = V(); this.lp = {}; this.blink = 2; this.chalk = { L: 0.6, R: 0.6 }; this.chim = 0; this.sagZ = 0; this.v = V(); this.mode = 'climb'; this.wind = V(1, 0, 0.3);
     for (const k of LIMBS) this.lp[k] = { p: V(), f: V(0, 0, -1), n: V(0, 1, 0), pole: V(), p0: V(), f0: V(), n0: V(), pole0: V(), grip: 'open', live: false };
   }
   static async make(who, lod) { return new Actor(who, await loadBody(who.body, lod)); }
+  /** Lifelike or drawn: another body on the same climber, in the same pose. The drawn one is made the first time it is wanted. */
+  setLook(drawn) {
+    if (drawn === !!this.drawn) return; this.drawn = drawn; if (drawn && !this.toon) { this.toon = new Body(reshape(this.h), this.who.hair); this.group.add(this.toon.group); } this.body = drawn ? this.toon : this.real; this.real.group.visible = !drawn; if (this.toon) this.toon.group.visible = drawn; const b = this.body, w = this.who; b.dress(w); if (b.hairKind !== w.hair) b.setHair(w.hair); const o = this.rig; this.rig = new Rig(b, this.H); for (const k of ['hips', 'q', 'bend', 'head']) this.rig[k].copy(o[k]); this.snap = true;
+  }
   /** the same body at another height */
   resize(H) { this.H = H; const hp = this.rig.hairP; this.rig = new Rig(this.body, H); this.rig.hairP = hp && null; this.snap = true; }
   attach(climb, wall, org) {
@@ -112,11 +129,16 @@ export class Actor {
   }
   /** simply being somewhere: at.p is between the feet, at.yaw where they face (0 is into the wall) */
   standing(dt) {
-    const rig = this.rig, H = this.H, a = this.at, t = this.t, q = Q().setFromEuler(EU.set(0, a.yaw, 0)), m = new THREE.Matrix4().makeRotationFromQuaternion(q), sw = Math.sin(t * 0.8), sway = sw * 0.012, up = this.cheer ? Math.max(0, Math.sin(t * 5 + (this.who.H * 9))) : 0; const w = (x, y, z) => V(x, y, z).applyMatrix4(m).add(a.p);
+    const rig = this.rig, H = this.H, a = this.at, t = this.t, D = POSE[this.who.body] || POSE.f2, q = Q().setFromEuler(EU.set(0, a.yaw, 0)), m = new THREE.Matrix4().makeRotationFromQuaternion(q), sw = Math.sin(t * 0.8), sway = sw * 0.010, up = this.cheer ? Math.max(0, Math.sin(t * 5 + this.who.H * 9)) : 0, hop = D.bob && !this.cheer ? Math.max(0, Math.sin(t * 3.1)) ** 2 * 0.006 : 0; const w = (x, y, z) => V(x, y, z).applyMatrix4(m).add(a.p);
     // weight on one leg: that hip rides up, the shoulders answer the other way, the head finds level again
-    const hip = a.hip || 0, slow = Math.sin(t * 0.31 + H * 5); rig.hips.copy(w(sway + hip * 0.042 + slow * 0.006, (0.519 - 0.006 * Math.abs(hip)) * H + up * 0.03, 0)); rig.q.copy(q).multiply(Q().setFromEuler(EU.set(0.02, sw * 0.03 + hip * 0.10, hip * 0.075 + sway))); rig.bend.set(-0.035 + Math.sin(t * 1.4) * 0.008, -sw * 0.04 - hip * 0.12, -hip * 0.13 - sway); rig.tilt = (a.tilt ?? hip * 0.07) + slow * 0.02; this.hip.copy(rig.hips);
-    for (const n of ['L', 'R']) { const g = n === 'L' ? -1 : 1, h = rig.limb[n + 'H'], f = rig.limb[n + 'F']; h.wristK = undefined; h.gt = 1; h.grip = 'open'; h.heel = 0; const st = a.arms || 'down'; if (this.cheer) { h.p.copy(w(g * 0.20 * H, (0.98 + up * 0.10) * H, -0.05)); h.f.set(g * 0.15, 1, 0).applyMatrix4(m); h.n.set(0, 0.1, 1).applyMatrix4(m); h.pole.set(g, -0.2, 0.2).applyMatrix4(m); } else if (st === 'hips' || (st === 'hip' && g > 0)) { h.p.copy(w(g * 0.098 * H, 0.565 * H, -0.015)); h.f.set(-g * 0.35, -0.55, -0.75).applyMatrix4(m); h.n.set(g * 0.8, 0.2, 0.3).applyMatrix4(m); h.pole.set(g, 0, 0.45).applyMatrix4(m); } else if (st === 'chalk') { const c = Math.sin(t * 2.2); h.p.copy(w(g * (0.030 + 0.012 * c), 0.665 * H + 0.01 * c * g, -0.20)); h.f.set(-g * 0.25, 0.75, -0.55).applyMatrix4(m); h.n.set(g, 0.1, -0.2).applyMatrix4(m); h.pole.set(g * 0.8, -0.7, 0.2).applyMatrix4(m); } else { h.grip = 'rest'; h.p.copy(w(g * (0.138 + 0.006 * hip * g) * H + sway, 0.432 * H + 0.004 * H * hip * g, -0.030 - 0.012 * g * sw)); h.f.set(g * 0.02, -1, -0.20).applyMatrix4(m); h.n.set(g * 0.92, 0, -0.30).applyMatrix4(m); h.pole.set(g * 0.30, -0.1, 0.9).applyMatrix4(m); }
-      const bent = (a.hip || 0) * g < 0; f.p.copy(w(g * 0.075 * H + (bent ? g * 0.03 : 0), 0.004, -0.095 * H - (bent ? 0.05 : 0))); f.f.set(g * (bent ? 0.45 : 0.18), 0, -1).applyMatrix4(m); f.n.set(0, 1, 0); f.pole.set(g * 0.15, 0, -1).applyMatrix4(m); f.heel = 0; this.lp[n + 'H'].p.copy(h.p); this.lp[n + 'F'].p.copy(f.p); }
+    const hip = this.cheer ? (a.hip || 0) : D.hip, turn = this.cheer ? 0 : D.turn, slow = Math.sin(t * 0.31 + H * 5), wd = this.cheer ? 0 : Math.max(0, D.feet[0] - 0.07) * 1.1, hy = (rig.J.hips.y * rig.s) / H - 0.007 - 0.004 * Math.abs(hip) - wd * 0.25; rig.hips.copy(w(sway + hip * 0.040 + slow * 0.006, hy * H + up * 0.03 + hop * H, 0)); rig.q.copy(q).multiply(Q().setFromEuler(EU.set(0.02, sw * 0.03 + hip * 0.10 + turn * 0.6, hip * 0.075 + sway))); rig.bend.set(-0.045 + Math.sin(t * 1.4) * 0.008, -sw * 0.04 - hip * 0.10 - turn * 0.5, -hip * 0.13 - sway); rig.tilt = (a.tilt ?? (this.cheer ? hip * 0.07 : D.tilt)) + slow * 0.02; this.hip.copy(rig.hips);
+    for (const n of ['L', 'R']) {
+      const g = n === 'L' ? -1 : 1, h = rig.limb[n + 'H'], f = rig.limb[n + 'F'], A = D[n], dir = (o, d) => o.set(d[0] * g, d[1], d[2]).applyMatrix4(m); h.wristK = undefined; h.gt = 1; h.grip = A.grip || 'open'; h.heel = 0;
+      if (this.cheer) { h.grip = 'open'; h.p.copy(w(g * 0.20 * H, (0.98 + up * 0.10) * H, -0.05)); dir(h.f, [0.15, 1, 0]); dir(h.n, [0, 0.1, 1]); dir(h.pole, [1, -0.2, 0.2]); }
+      else {
+        const wave = A.wave ? Math.sin(t * 7.5) * ss(-0.2, 0.3, Math.sin(t * 0.9 + 0.8)) : 0, pump = A.pump ? Math.sin(t * 1.6) * 0.010 : 0, x = A.p[0] * g + wave * 0.016 * g, y = A.p[1] + (A.hip ? hy : 0) + pump; h.p.copy(w(x * H, y * H, A.p[2] * H)); if (A.hip || A.head) { const c = V(rig.hips.x - a.p.x, 0, rig.hips.z - a.p.z); h.p.addScaledVector(c, A.head ? 0.35 : 1); } else h.p.x += sway * 0.6; dir(h.f, A.f); if (wave) h.f.add(V(wave * 0.34 * g, 0, 0).applyMatrix4(m)); dir(h.n, A.n); dir(h.pole, A.pole);
+      }
+      const i = n === 'L' ? 0 : 3, F = this.cheer ? [0.075, -0.095, 0.18] : [D.feet[i], D.feet[i + 1], D.feet[i + 2]]; f.p.copy(w(g * F[0] * H, 0.004, F[1] * H)); f.f.set(g * F[2], 0, -1).applyMatrix4(m); f.n.set(0, 1, 0); f.pole.set(g * (0.10 + F[2] * 0.4), 0, -1).applyMatrix4(m); f.heel = 0; this.lp[n + 'H'].p.copy(h.p); this.lp[n + 'F'].p.copy(f.p); }
     const e = V(0, 0.4 * H, 0).add(rig.hips), l = this.lookAt ? this.lookAt.clone().sub(e).normalize() : V(sw * 0.3, 0.1, -1).applyMatrix4(m); this.look.lerp(l, this.snap ? 1 : damp(4, dt)); rig.head.copy(this.look);
   }
 }

@@ -121,8 +121,8 @@ export class Painter {
     if (typeof k === 'function') t = k(m); else if (k === 'ground') t = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: { ...m.uniforms, ...P }, vertexShader: m.vertexShader, fragmentShader: GROUND }); else if (k === 'dome') t = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.BackSide, depthWrite: false, uniforms: { ...U, ...P }, vertexShader: m.vertexShader, fragmentShader: DOME });
     else if (k && make[k]) t = make[k](m); else t = m.isShaderMaterial ? null : make.flat(m); this.m.set(m, t || null); return t;
   }
-  dressAll() { this.e.scene.traverse((o) => { o.userData.onPaint?.(); if (o.userData.look) o.visible = o.userData.look === 'painted'; const m = o.material; if (!m || Array.isArray(m) || o.userData.real) return; const t = this.partner(m); if (t) { o.userData.real = m; o.material = t; } if (o.userData.paintGeo && !o.userData.realGeo) { o.userData.realGeo = o.geometry; o.geometry = o.userData.paintGeo; } }); }
-  strip() { this.e.scene.traverse((o) => { if (o.userData.look) o.visible = o.userData.look === 'real'; if (o.userData.real) { o.material = o.userData.real; o.userData.real = null; } if (o.userData.realGeo) { o.geometry = o.userData.realGeo; o.userData.realGeo = null; } }); }
+  dressAll() { this.e.scene.traverse((o) => { const m = o.material; if (!m || Array.isArray(m) || o.userData.real) return; const t = this.partner(m); if (t) { o.userData.real = m; o.material = t; } if (o.userData.paintGeo && !o.userData.realGeo) { o.userData.realGeo = o.geometry; o.geometry = o.userData.paintGeo; } }); }
+  strip() { this.e.scene.traverse((o) => { if (o.userData.real) { o.material = o.userData.real; o.userData.real = null; } if (o.userData.realGeo) { o.geometry = o.userData.realGeo; o.userData.realGeo = null; } }); }
   set(on) { if (on === this.on) return; this.on = on; if (on) { this.env = this.e.scene.environment; this.stamp = null; this.dressAll(); this.sky(true); } else { this.strip(); } }
   /** repaints the clouds when the weather or the sun has moved on, and lets one strip melt into the next */
   sky(now) {
