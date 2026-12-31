@@ -1,12 +1,13 @@
 import { UI } from './ui.js';
-import { CREW } from '../climber/people.js';
+import { CREW, OPEN } from '../climber/people.js';
 import { SECTIONS } from '../world/sections.js';
 import { COACH, TECH, WHY } from './words.js';
 /** ?ui=title | select | hud | card | pause | fell | summit | wall | settings, with &touch for the phone layout */
 export function demo(canvas, root) {
   const q = new URLSearchParams(location.search), k = q.get('ui'), no = () => {}, ui = new UI(root, { act: no }); canvas.style.cssText += ';background:url(/og.jpg) center/cover'; if (q.has('touch')) document.documentElement.classList.add('touch'); document.getElementById('load').remove(); const s = SECTIONS[+q.get('sec') || 0];
   ({
-    title: () => ui.title({ saved: q.has('saved') && { name: 'Judy', sec: 3 }, go: no, cont: no, wall: no, about: no }), select: () => ui.select(CREW, 'judy', no, no, no), wall: () => ui.wall(3, no, no), settings: () => ui.settings({ quality: 'auto', easy: 0, guided: 1, sound: 'on' }, no, no), pause: () => ui.pause({}), fell: () => ui.fell(WHY.swing, 2, {}), summit: () => ui.summit('Judy', { time: 843, moves: 512, solid: 401, falls: 2, relics: 6, tech: { 'hand jam': 88, layback: 61, bridge: 40, flag: 9, 'drop knee': 12, 'fist jam': 31 } }, {}),
+    maker: () => ui.maker({ name: q.get('name') || '', body: 'f2', H: 1.7, hair: 'bob' }, no, no, no),
+    title: () => ui.title({ open: OPEN, saved: q.has('saved') && { name: CREW[0]?.name || 'Robin', sec: 3 }, go: no, cont: no, wall: no, about: no }), select: () => ui.select(CREW, CREW[0].id, no, no, no), wall: () => ui.wall(3, no, no), settings: () => ui.settings({ quality: 'auto', easy: 0, guided: 1, sound: 'on' }, no, no), pause: () => ui.pause({}), fell: () => ui.fell(WHY.swing, 2, {}), summit: () => ui.summit(CREW[0]?.name || 'Robin', { time: 843, moves: 512, solid: 401, falls: 2, relics: 6, tech: { 'hand jam': 88, layback: 61, bridge: 40, flag: 9, 'drop knee': 12, 'fist jam': 31 } }, {}),
     card: () => { ui.card(s); ui.skip(true); }, hud: () => { ui.setHud(true); ui.place(s); ui.hudUpdate({ L: 62, R: 81, slipL: false, slipR: false, calm: 0.7, ft: 1214, sec: +q.get('sec') || 0, f: 0.4, flag: null, knee: null, rest: null, tip: 'flag', stick: q.has('touch') ? { x: innerWidth * 0.2, y: innerHeight * 0.8, dx: 0.4, dy: -0.6 } : null }); ui.target({ x: innerWidth * 0.55, y: innerHeight * 0.36 }, 'Finger lock', 'R', 'you would swing'); ui.coach(COACH.flag, 1e9); ui.note('finger lock', TECH['finger lock'], '', 1e9); },
   })[k]?.();
 }

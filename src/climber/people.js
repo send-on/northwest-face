@@ -1,5 +1,7 @@
+/** Two editions come from this code: the four friends, or (VITE_EDITION=open) a climber you name and dress yourself, with nobody else built in. */
+export const OPEN = import.meta.env?.VITE_EDITION === 'open';
 /** The four friends. Heights in metres: 5 ft 3 in is 1.60, 5 ft 10 in is 1.78. */
-export const CREW = [
+export const CREW = import.meta.env?.VITE_EDITION === 'open' ? [] : [
   { id: 'judy', name: 'Judy', body: 'f1', H: 1.60, feet: '5 ft 3', hair: 'pony', skin: '#dcae8d', lip: '#b8626a', hairColor: '#14100f', shirt: '#c21f78', trim: '#e9e3e6', pants: '#46303a', shoe: '#8d97a3', neck: '#33353c', face: [0.12, 0.70, 1.0], line: 'Small hands. Finger cracks are home.' },
   { id: 'sophia', name: 'Sophia', body: 'f2', H: 1.60, feet: '5 ft 3', hair: 'pony', skin: '#d6a27c', lip: '#b25f5c', hairColor: '#15100e', shirt: '#17525c', trim: '#a9d3cc', pants: '#2b303c', shoe: '#b5553c', neck: '#1d5f69', face: [0.10, 0.76, 1.05], line: 'Calm feet. Never in a hurry on a slab.' },
   { id: 'oliver', name: 'Oliver', body: 'm1', H: 1.78, feet: '5 ft 10', hair: 'sweep', skin: '#d0a080', lip: '#a8695c', hairColor: '#17130f', shirt: '#e6ddd2', trim: '#e3a62f', pants: '#97702f', shoe: '#5f8d9c', neck: '#23303c', accent: '#cf6526', face: [0.09, 0.78, 0.9], line: 'Long reach. Big hands for wide cracks.' },
